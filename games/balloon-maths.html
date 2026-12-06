@@ -103,6 +103,11 @@ button:focus-visible { outline: 4px solid var(--balloon); outline-offset: 3px; }
 .medal.on { background: var(--sun); color: var(--ink); border: 3px solid var(--ink); }
 @media (min-width: 520px) { .badges { grid-template-columns: 1fr 1fr; } }
 
+.reset { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.reset-confirm { background: var(--card); border: 3px solid var(--bad); border-radius: 14px; padding: 12px 14px; display: grid; gap: 10px; }
+.reset-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.btn-small.danger { background: var(--bad); color: #fff; }
+
 /* ---------- times table map ---------- */
 .map { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; max-width: 400px; margin: 10px auto 8px; }
 .map > * { aspect-ratio: 1; display: grid; place-items: center; border-radius: 5px; font-size: .72rem; font-weight: 800; line-height: 1; }
@@ -378,6 +383,17 @@ button:focus-visible { outline: 4px solid var(--balloon); outline-offset: 3px; }
     <p class="tagline center" id="daily-line"></p>
     <div class="card" id="rewards-card"></div>
     <div class="card map-card"></div>
+    <div class="reset">
+      <button class="btn-small" id="btn-reset" type="button">Reset map and badges</button>
+      <div class="reset-confirm" id="reset-confirm" hidden>
+        <p><b>Clear the times table map, all badges and unlocked balloons?</b> This cannot be undone. Your best score and daily streak stay.</p>
+        <div class="reset-btns">
+          <button class="btn-small danger" id="btn-reset-yes" type="button">Yes, reset</button>
+          <button class="btn-small" id="btn-reset-no" type="button">Cancel</button>
+        </div>
+      </div>
+      <p class="map-note" id="reset-done" role="status"></p>
+    </div>
   </section>
 
   <!-- ============ GAME ============ -->
@@ -1197,7 +1213,7 @@ button:focus-visible { outline: 4px solid var(--balloon); outline-offset: 3px; }
   $('btn-practice').addEventListener('click', function () { beep([523], 0.08); newGame('practice'); });
   $('btn-daily').addEventListener('click', function () { beep([523], 0.08); newGame('daily'); });
   $('btn-replay').addEventListener('click', function () { beep([523], 0.08); newGame(S ? S.mode : 'flight'); });
-  $('btn-menu').addEventListener('click', function () { S = null; renderIntro(); show('intro'); });
+  $('btn-menu').addEventListener('click', function () { S = null; closeReset(); renderIntro(); show('intro'); });
   ansButtons.forEach(function (b) {
     b.addEventListener('click', function () { resolve(Number(b.dataset.i)); });
   });
@@ -1205,6 +1221,25 @@ button:focus-visible { outline: 4px solid var(--balloon); outline-offset: 3px; }
   $('rewards-card').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('.skin') : null;
     if (b && selectSkin(b.dataset.skin)) { beep([660, 880], 0.07); renderRewards(); var again = document.querySelector('.skin.sel'); if (again) again.focus({ preventScroll: true }); }
+  });
+  function closeReset(msg) {
+    $('reset-confirm').hidden = true;
+    $('btn-reset').hidden = false;
+    $('reset-done').textContent = msg || '';
+  }
+  $('btn-reset').addEventListener('click', function () {
+    $('reset-confirm').hidden = false;
+    $('btn-reset').hidden = true;
+    $('reset-done').textContent = '';
+    $('btn-reset-no').focus();
+  });
+  $('btn-reset-no').addEventListener('click', function () { closeReset(); $('btn-reset').focus(); });
+  $('btn-reset-yes').addEventListener('click', function () {
+    stats = {}; saveStats();
+    rewards = { badges: {}, skin: 'classic' }; saveRewards();
+    renderIntro();
+    closeReset('The map and badges have been reset.');
+    $('btn-reset').focus({ preventScroll: true });
   });
   $('btn-resume').addEventListener('click', function () { setPaused(false); });
   $('btn-sound').addEventListener('click', function () {
