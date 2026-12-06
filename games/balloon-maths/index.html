@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#cdeaf4">
+<meta name="description" content="A multiplication and division game: fly a balloon to space by answering times table questions.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Balloon Maths">
 <title>Balloon Maths</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
@@ -381,6 +388,7 @@ button:focus-visible { outline: 4px solid var(--balloon); outline-offset: 3px; }
     <p class="tagline center">Smart practice has no timer and no hearts. You get 12 questions, picked from the facts you find hardest.</p>
     <button class="btn-main btn-second" id="btn-daily" type="button">Daily challenge</button>
     <p class="tagline center" id="daily-line"></p>
+    <button class="btn-main btn-second" id="btn-install" type="button" hidden>Install this app</button>
     <div class="card" id="rewards-card"></div>
     <div class="card map-card"></div>
     <div class="reset">
@@ -1255,6 +1263,23 @@ button:focus-visible { outline: 4px solid var(--balloon); outline-offset: 3px; }
   document.addEventListener('visibilitychange', function () { if (document.hidden) setPaused(true); });
 
   renderIntro();
+
+  /* ================= Installable app (works offline once installed) ================= */
+  var installEvent = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); installEvent = e; $('btn-install').hidden = false;
+  });
+  window.addEventListener('appinstalled', function () { installEvent = null; $('btn-install').hidden = true; });
+  $('btn-install').addEventListener('click', function () {
+    if (!installEvent) return;
+    installEvent.prompt();
+    installEvent = null; $('btn-install').hidden = true;
+  });
+  try {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && window.top === window) {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* the game still works online */ });
+    }
+  } catch (e) { /* not available here */ }
 
   // Exposed for automated tests.
   window.BalloonMaths = {
