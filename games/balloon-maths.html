@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balloon Maths</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one narrow column. Stats on top, a sky panel where the balloon
+   climbs one step per right answer, a burner-fuel timer, then four big answers. */
+:root {
+  color-scheme: light;
+  --sky: #cdeaf4;
+  --ink: #12344a;
+  --ink-soft: #4a6779;
+  --card: #fffdf6;
+  --balloon: #e4572e;
+  --sun: #ffc93c;
+  --good: #1f8f63;
+  --bad: #c8372d;
+  --display: "Baloo 2", "Trebuchet MS", "Arial Rounded MT Bold", sans-serif;
+  --body: "Nunito", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --panel-sky: #8fd0ea;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--sky);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+.app {
+  max-width: 560px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+[hidden] { display: none !important; }
+h1, h2 { font-family: var(--display); font-weight: 800; line-height: 1.05; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.4rem, 11vw, 3.6rem); }
+h2 { font-size: 1.35rem; }
+p { margin: 0; }
+
+.screen { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.card {
+  background: var(--card);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  padding: 16px 18px;
+}
+
+/* ---------- buttons ---------- */
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 4px solid var(--balloon); outline-offset: 3px; }
+.btn-main {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  background: var(--sun);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 12px 20px;
+  box-shadow: 0 5px 0 var(--ink);
+  transition: transform .08s, box-shadow .08s;
+}
+.btn-main:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+.btn-small {
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 6px 12px;
+  font-weight: 800;
+  font-size: .9rem;
+  min-height: 40px;
+}
+
+/* ---------- intro ---------- */
+.intro-head { display: flex; align-items: center; gap: 14px; }
+.intro-head svg { width: 84px; flex: none; }
+.tagline { font-weight: 700; color: var(--ink-soft); }
+.rules { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.rules li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; }
+.rules .n {
+  font-family: var(--display); font-weight: 800;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--ink); color: var(--card);
+  display: grid; place-items: center;
+}
+.best-line { font-weight: 800; text-align: center; }
+
+/* ---------- game ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat {
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 6px 10px;
+  min-width: 0;
+}
+.stat .lbl { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.stat .val { font-family: var(--display); font-weight: 800; font-size: 1.45rem; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hearts { letter-spacing: 2px; color: var(--balloon); }
+.hearts .lost { color: #c9d5db; }
+
+.sky {
+  position: relative;
+  height: clamp(150px, 28vh, 230px);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: linear-gradient(var(--panel-sky), #e9f7fb);
+  overflow: hidden;
+  transition: background .6s;
+}
+.cloud { position: absolute; background: #fff; border-radius: 40px; opacity: .85; height: 22px; }
+.cloud::before { content: ""; position: absolute; background: #fff; border-radius: 50%; width: 46%; height: 190%; left: 18%; bottom: 20%; }
+.c1 { width: 90px; top: 14%; right: 8%; }
+.c2 { width: 64px; top: 58%; right: 34%; }
+.c3 { width: 74px; top: 80%; right: 4%; }
+.balloon {
+  position: absolute;
+  left: 12px;
+  width: 58px;
+  bottom: calc(6px + (100% - 96px) * var(--p, 0) / 5);
+  transition: bottom .5s cubic-bezier(.3,1.4,.5,1);
+}
+.balloon svg { display: block; width: 100%; animation: bob 2.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-5px); } }
+.steps { position: absolute; left: 78px; top: 10px; bottom: 10px; width: 6px; display: flex; flex-direction: column-reverse; gap: 4px; }
+.steps i { flex: 1; border-radius: 3px; background: rgba(18,52,74,.18); }
+.steps i.on { background: var(--ink); }
+.qwrap {
+  position: absolute; inset: 0 8px 0 92px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  text-align: center;
+}
+.altitude { font-weight: 800; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+.question {
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(1.75rem, 8.4vw, 3.1rem);
+  line-height: 1.1; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.question .gap { color: var(--balloon); }
+.feedback { min-height: 1.5em; font-weight: 800; font-size: 1rem; }
+.feedback.good { color: var(--good); }
+.feedback.bad { color: var(--bad); }
+
+.fuel { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-weight: 800; font-size: .8rem; }
+.fuel .track { height: 14px; border: 2px solid var(--ink); border-radius: 8px; background: var(--card); overflow: hidden; }
+.fuel .bar { height: 100%; width: 100%; background: var(--sun); transform-origin: left; }
+.fuel.low .bar { background: var(--balloon); }
+.fuel .secs { font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: right; }
+
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ans {
+  position: relative;
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(1.7rem, 8vw, 2.3rem);
+  font-variant-numeric: tabular-nums;
+  min-height: 74px;
+  background: var(--card);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 5px 0 var(--ink);
+  transition: transform .08s, box-shadow .08s, background .15s;
+}
+.ans .key { position: absolute; left: 10px; top: 6px; font-family: var(--body); font-size: .75rem; color: var(--ink-soft); }
+@media (hover: hover) { .ans:not(:disabled):hover { background: #fff1c4; } }
+.ans:not(:disabled):active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+.ans:disabled { cursor: default; color: var(--ink); opacity: 1; }
+.ans.right { background: #bfecd6; }
+.ans.wrong { background: #f6c3bd; animation: shake .35s; }
+.ans.dim { opacity: .45; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+.pause-cover {
+  position: absolute; inset: 0; background: var(--card);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+}
+
+/* ---------- game over ---------- */
+.final-score { font-family: var(--display); font-weight: 800; font-size: clamp(3rem, 16vw, 4.5rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.practise { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-family: var(--display); font-weight: 600; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; background: var(--sun); border: 2px solid var(--ink); border-radius: 10px; padding: 2px 10px; font-weight: 800; }
+
+@media (max-height: 620px) {
+  .app { gap: 8px; padding: 10px 16px; }
+  .sky { height: 130px; }
+  .ans { min-height: 60px; }
+}
+/* phone held sideways: question on the left, answers on the right */
+@media (max-height: 480px) and (orientation: landscape) {
+  .app { max-width: 900px; }
+  #screen-game {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "top stats" "sky answers" "fuel answers" ". .";
+    gap: 8px 14px;
+    align-items: center;
+  }
+  #screen-game .topbar { grid-area: top; }
+  #screen-game .stats { grid-area: stats; }
+  #screen-game .sky { grid-area: sky; }
+  #screen-game .fuel { grid-area: fuel; }
+  #screen-game .answers { grid-area: answers; align-self: stretch; }
+  .question { font-size: clamp(1.75rem, 4.6vw, 2.6rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .balloon svg, .ans.wrong { animation: none; }
+  .balloon, .sky { transition: none; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="balloon" viewBox="0 0 60 92">
+    <path d="M30 2C13 2 3 15 3 30c0 15 12 27 20 36h14c8-9 20-21 20-36C57 15 47 2 30 2z" fill="#e4572e" stroke="#12344a" stroke-width="3"/>
+    <path d="M30 2c-8 6-11 17-11 28s4 26 6 36h10c2-10 6-25 6-36S38 8 30 2z" fill="#ffc93c" stroke="#12344a" stroke-width="2.5"/>
+    <path d="M23 66l2 10M37 66l-2 10" stroke="#12344a" stroke-width="2.5"/>
+    <rect x="21" y="76" width="18" height="13" rx="3" fill="#9a6a3a" stroke="#12344a" stroke-width="3"/>
+  </symbol>
+</svg>
+
+<main class="app">
+
+  <!-- ============ INTRO ============ -->
+  <section class="screen" id="screen-intro">
+    <div class="intro-head">
+      <svg viewBox="0 0 60 92" aria-hidden="true"><use href="#balloon"/></svg>
+      <div>
+        <h1>Balloon Maths</h1>
+        <p class="tagline">Multiply and divide to fly higher.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>How to play</h2>
+      <ol class="rules">
+        <li><span class="n">1</span><span>A times or divide question appears. <b>Tap the right answer</b> (or press <b>1</b>, <b>2</b>, <b>3</b>, <b>4</b> on a keyboard).</span></li>
+        <li><span class="n">2</span><span>Answer before the <b>burner fuel</b> runs out. Faster answers score more points.</span></li>
+        <li><span class="n">3</span><span>Get <b>3 right in a row</b> for double points, and <b>6 in a row</b> for triple points.</span></li>
+        <li><span class="n">4</span><span>Every <b>5 right answers</b> lifts you to a new level. Questions get harder, the fuel burns faster, and you win back one heart.</span></li>
+        <li><span class="n">5</span><span>A wrong answer or an empty fuel bar costs a heart. Lose all <b>3 hearts</b> and the flight is over.</span></li>
+      </ol>
+    </div>
+
+    <p class="best-line" id="intro-best"></p>
+    <button class="btn-main" id="btn-start" type="button">Start flying</button>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section class="screen" id="screen-game" hidden>
+    <div class="topbar">
+      <span class="badge" id="streak-badge">Streak 0</span>
+      <span>
+        <button class="btn-small" id="btn-sound" type="button" aria-pressed="true">Sound on</button>
+        <button class="btn-small" id="btn-pause" type="button">Pause</button>
+      </span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="lbl">Score</div><div class="val" id="v-score">0</div></div>
+      <div class="stat"><div class="lbl">Level</div><div class="val" id="v-level">1</div></div>
+      <div class="stat"><div class="lbl">Hearts</div><div class="val hearts" id="v-hearts" role="img" aria-label="3 hearts left"></div></div>
+    </div>
+
+    <div class="sky" id="sky">
+      <span class="cloud c1"></span><span class="cloud c2"></span><span class="cloud c3"></span>
+      <div class="balloon" id="balloon"><svg viewBox="0 0 60 92" aria-hidden="true"><use href="#balloon"/></svg></div>
+      <div class="steps" id="steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="qwrap">
+        <div class="altitude" id="v-altitude">Treetops</div>
+        <div class="question" id="question" aria-live="polite"></div>
+        <div class="feedback" id="feedback" aria-live="assertive"></div>
+      </div>
+      <div class="pause-cover" id="pause-cover" hidden>
+        <h2>Paused</h2>
+        <button class="btn-main" id="btn-resume" type="button">Keep flying</button>
+      </div>
+    </div>
+
+    <div class="fuel" id="fuel">
+      <span>Fuel</span>
+      <div class="track"><div class="bar" id="fuel-bar"></div></div>
+      <span class="secs" id="fuel-secs">15s</span>
+    </div>
+
+    <div class="answers" id="answers">
+      <button class="ans" type="button" data-i="0"><span class="key">1</span><span class="num"></span></button>
+      <button class="ans" type="button" data-i="1"><span class="key">2</span><span class="num"></span></button>
+      <button class="ans" type="button" data-i="2"><span class="key">3</span><span class="num"></span></button>
+      <button class="ans" type="button" data-i="3"><span class="key">4</span><span class="num"></span></button>
+    </div>
+  </section>
+
+  <!-- ============ GAME OVER ============ -->
+  <section class="screen" id="screen-over" hidden>
+    <div>
+      <h1>Flight over</h1>
+      <p class="tagline" id="over-msg"></p>
+    </div>
+    <div class="card" style="text-align:center">
+      <div class="stat-lbl" style="font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem;color:var(--ink-soft)">Your score</div>
+      <div class="final-score" id="over-score">0</div>
+      <p id="over-best" style="font-weight:800"></p>
+    </div>
+    <div class="summary">
+      <div class="stat"><div class="lbl">Level reached</div><div class="val" id="over-level">1</div></div>
+      <div class="stat"><div class="lbl">Right answers</div><div class="val" id="over-right">0 / 0</div></div>
+      <div class="stat"><div class="lbl">Accuracy</div><div class="val" id="over-acc">0%</div></div>
+      <div class="stat"><div class="lbl">Longest streak</div><div class="val" id="over-streak">0</div></div>
+    </div>
+    <div class="card" id="practise-card">
+      <h2>Facts to practise</h2>
+      <ul class="practise" id="practise"></ul>
+    </div>
+    <button class="btn-main" id="btn-replay" type="button">Play again</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Pure game logic ================= */
+  var MAX_LIVES = 3, PER_LEVEL = 5;
+  var ALTITUDES = ['Treetops', 'Rooftops', 'Hilltops', 'Cloud line', 'Mountain peaks', 'Jet stream', 'Edge of space'];
+  var SKIES = ['#8fd0ea', '#7cc4e6', '#69b5e0', '#5aa3d6', '#5590cc', '#5a7fc2', '#5b6bb0'];
+
+  function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function pick(arr) { return arr[rnd(0, arr.length - 1)]; }
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) { var j = rnd(0, i), t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+
+  // What each level asks, and how long the fuel lasts (seconds).
+  function levelConfig(level) {
+    if (level <= 1) return { kinds: ['mul'], maxTable: 5, time: 15 };
+    if (level === 2) return { kinds: ['mul', 'div'], maxTable: 6, time: 14 };
+    if (level === 3) return { kinds: ['mul', 'div'], maxTable: 9, time: 13 };
+    if (level === 4) return { kinds: ['mul', 'div', 'missing'], maxTable: 12, time: 12 };
+    if (level === 5) return { kinds: ['mul', 'div', 'missing', 'big'], maxTable: 12, time: 12 };
+    return { kinds: ['mul', 'div', 'missing', 'big', 'tens'], maxTable: 12, time: Math.max(7, 17 - level) };
+  }
+
+  // Every question is "a op b = c" with one of a, b, c hidden.
+  function makeEquation(level) {
+    var cfg = levelConfig(level), kind = pick(cfg.kinds);
+    var x, y, p;
+    if (kind === 'big') { x = rnd(12, 19); y = rnd(3, 9); }
+    else if (kind === 'tens') { x = 10 * rnd(2, 9); y = rnd(2, 9); }
+    else { x = rnd(2, cfg.maxTable); y = rnd(2, level <= 1 ? 10 : cfg.maxTable); }
+    p = x * y;
+
+    if (kind === 'mul') return { a: x, op: '×', b: y, c: p, hide: 'c' };
+    if (kind === 'div') return { a: p, op: '÷', b: x, c: y, hide: 'c' };
+    if (kind === 'missing') {
+      return Math.random() < 0.5
+        ? { a: x, op: '×', b: y, c: p, hide: Math.random() < 0.5 ? 'a' : 'b' }
+        : { a: p, op: '÷', b: x, c: y, hide: 'b' };
+    }
+    // big and tens: half multiply, half divide
+    return Math.random() < 0.5
+      ? { a: x, op: '×', b: y, c: p, hide: 'c' }
+      : { a: p, op: '÷', b: y, c: x, hide: 'c' };
+  }
+
+  // Three wrong answers that look like real mistakes (off by one group, off by one, etc.).
+  function makeOptions(eq) {
+    var ans = eq[eq.hide], pool = [];
+    if (eq.op === '×' && eq.hide === 'c') {
+      pool.push(eq.a * (eq.b + 1), eq.a * (eq.b - 1), (eq.a + 1) * eq.b, (eq.a - 1) * eq.b, ans + 10, ans - 10, ans + 1, ans - 1, ans + 2, ans - 2);
+    } else {
+      pool.push(ans + 1, ans - 1, ans + 2, ans - 2, ans + 3, ans - 3);
+      if (ans >= 20) pool.push(ans + 10, ans - 10);
+    }
+    var seen = {}, wrong = [];
+    seen[ans] = true;
+    shuffle(pool).forEach(function (v) {
+      if (wrong.length < 3 && v > 0 && !seen[v]) { seen[v] = true; wrong.push(v); }
+    });
+    for (var k = 4; wrong.length < 3; k++) {
+      if (!seen[ans + k]) { seen[ans + k] = true; wrong.push(ans + k); }
+    }
+    return shuffle(wrong.concat([ans]));
+  }
+
+  function eqText(eq, reveal) {
+    function part(k) { return (eq.hide === k && !reveal) ? '?' : String(eq[k]); }
+    return part('a') + ' ' + eq.op + ' ' + part('b') + ' = ' + part('c');
+  }
+
+  function makeQuestion(level, avoidText) {
+    var eq, text, tries = 0;
+    do { eq = makeEquation(level); text = eqText(eq, false); tries++; } while (text === avoidText && tries < 20);
+    return { eq: eq, text: text, full: eqText(eq, true), answer: eq[eq.hide], options: makeOptions(eq), time: levelConfig(level).time };
+  }
+
+  function multiplierFor(streak) { return streak >= 6 ? 3 : streak >= 3 ? 2 : 1; }
+  function pointsFor(secondsLeft, streak) { return (10 + Math.ceil(Math.max(0, secondsLeft))) * multiplierFor(streak); }
+
+  /* ================= Storage and sound ================= */
+  var BEST_KEY = 'balloon-maths-best';
+  function loadBest() { try { return parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; } }
+  function saveBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* play on without it */ } }
+
+  var soundOn = true, audio = null;
+  function beep(freqs, dur) {
+    if (!soundOn) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      var t = audio.currentTime;
+      freqs.forEach(function (f, i) {
+        var o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.12, t + i * dur);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (i + 1) * dur);
+        o.connect(g); g.connect(audio.destination);
+        o.start(t + i * dur); o.stop(t + (i + 1) * dur);
+      });
+    } catch (e) { /* no sound available */ }
+  }
+
+  /* ================= Game state and screen ================= */
+  var $ = function (id) { return document.getElementById(id); };
+  var screens = { intro: $('screen-intro'), game: $('screen-game'), over: $('screen-over') };
+  var ansButtons = Array.prototype.slice.call(document.querySelectorAll('.ans'));
+  var S = null;          // current game state
+  var rafId = 0, nextTimer = 0;
+
+  function show(name) {
+    Object.keys(screens).forEach(function (k) { screens[k].hidden = (k !== name); });
+    window.scrollTo(0, 0);
+  }
+
+  function newGame() {
+    clearTimeout(nextTimer); cancelAnimationFrame(rafId);
+    S = {
+      phase: 'idle',      // 'asking' | 'feedback' | 'paused' | 'over'
+      score: 0, lives: MAX_LIVES, level: 1, inLevel: 0,
+      streak: 0, bestStreak: 0, right: 0, asked: 0,
+      q: null, deadline: 0, remaining: 0, missed: []
+    };
+    $('pause-cover').hidden = true;
+    show('game');
+    nextQuestion();
+  }
+
+  function renderStats() {
+    $('v-score').textContent = S.score;
+    $('v-level').textContent = S.level;
+    var h = '';
+    for (var i = 0; i < MAX_LIVES; i++) h += '<span class="' + (i < S.lives ? '' : 'lost') + '">♥</span>';
+    $('v-hearts').innerHTML = h;
+    $('v-hearts').setAttribute('aria-label', S.lives + (S.lives === 1 ? ' heart left' : ' hearts left'));
+    var m = multiplierFor(S.streak + 1);
+    $('streak-badge').textContent = 'Streak ' + S.streak + (m > 1 ? '  ·  next answer ×' + m : '');
+    $('v-altitude').textContent = ALTITUDES[Math.min(S.level, ALTITUDES.length) - 1];
+    $('sky').style.setProperty('--panel-sky', SKIES[Math.min(S.level, SKIES.length) - 1]);
+    $('balloon').style.setProperty('--p', S.inLevel);
+    Array.prototype.forEach.call($('steps').children, function (el, i) { el.classList.toggle('on', i < S.inLevel); });
+  }
+
+  function nextQuestion() {
+    S.q = makeQuestion(S.level, S.q && S.q.text);
+    S.phase = 'asking';
+    S.remaining = S.q.time * 1000;
+    S.deadline = performance.now() + S.remaining;
+    $('question').innerHTML = S.q.text.replace('?', '<span class="gap">?</span>');
+    $('feedback').textContent = '';
+    $('feedback').className = 'feedback';
+    ansButtons.forEach(function (b, i) {
+      b.className = 'ans'; b.disabled = false;
+      b.querySelector('.num').textContent = S.q.options[i];
+    });
+    $('btn-pause').disabled = false;
+    renderStats();
+    cancelAnimationFrame(rafId);
+    tick();
+  }
+
+  function renderFuel() {
+    var frac = Math.max(0, S.remaining / (S.q.time * 1000));
+    $('fuel-bar').style.transform = 'scaleX(' + frac + ')';
+    $('fuel').classList.toggle('low', frac < 0.3);
+    $('fuel-secs').textContent = Math.ceil(S.remaining / 1000) + 's';
+  }
+
+  function tick() {
+    if (S.phase !== 'asking') return;
+    S.remaining = S.deadline - performance.now();
+    renderFuel();
+    if (S.remaining <= 0) { resolve(-1); return; }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // choice: index of the tapped answer, or -1 when the fuel ran out.
+  function resolve(choice) {
+    if (!S || S.phase !== 'asking') return;      // ignores double taps and late key presses
+    S.phase = 'feedback';
+    cancelAnimationFrame(rafId);
+    S.remaining = Math.max(0, S.deadline - performance.now());
+    S.asked++;
+    var q = S.q, correctIdx = q.options.indexOf(q.answer);
+    var isRight = choice === correctIdx;
+    var fb = $('feedback'), wait = 900;
+
+    ansButtons.forEach(function (b, i) {
+      b.disabled = true;
+      if (i === correctIdx) b.classList.add('right');
+      else if (i === choice) b.classList.add('wrong');
+      else b.classList.add('dim');
+    });
+    $('btn-pause').disabled = true;
+
+    if (isRight) {
+      S.streak++; S.right++; S.inLevel++;
+      S.bestStreak = Math.max(S.bestStreak, S.streak);
+      var gained = pointsFor(S.remaining / 1000, S.streak);
+      S.score += gained;
+      var mult = multiplierFor(S.streak);
+      fb.textContent = '+' + gained + (mult > 1 ? '  (×' + mult + ' streak)' : '');
+      fb.className = 'feedback good';
+      beep([660, 880], 0.09);
+      if (S.inLevel >= PER_LEVEL) {
+        S.level++; S.inLevel = 0;
+        var healed = S.lives < MAX_LIVES;
+        if (healed) S.lives++;
+        fb.textContent = '+' + gained + '  ·  Level ' + S.level + '!' + (healed ? ' +1 heart' : '');
+        beep([523, 659, 784, 1047], 0.1);
+        wait = 1500;
+        // show the balloon at the top for a moment before it starts the new level
+        $('balloon').style.setProperty('--p', PER_LEVEL);
+        Array.prototype.forEach.call($('steps').children, function (el) { el.classList.add('on'); });
+        $('v-score').textContent = S.score;
+        nextTimer = setTimeout(nextQuestion, wait);
+        return;
+      }
+    } else {
+      S.streak = 0; S.lives--;
+      S.missed.push(q.full);
+      fb.textContent = (choice === -1 ? 'Out of fuel! ' : 'Not quite. ') + q.full;
+      fb.className = 'feedback bad';
+      $('question').textContent = q.full;
+      beep([220, 160], 0.14);
+      wait = 1900;
+    }
+    renderStats();
+    nextTimer = setTimeout(S.lives <= 0 ? gameOver : nextQuestion, wait);
+  }
+
+  function setPaused(p) {
+    if (!S) return;
+    if (p && S.phase === 'asking') {
+      S.remaining = S.deadline - performance.now();
+      S.phase = 'paused';
+      cancelAnimationFrame(rafId);
+      $('pause-cover').hidden = false;
+    } else if (!p && S.phase === 'paused') {
+      S.deadline = performance.now() + S.remaining;
+      S.phase = 'asking';
+      $('pause-cover').hidden = true;
+      tick();
+    }
+  }
+
+  function gameOver() {
+    S.phase = 'over';
+    var best = loadBest(), isNew = S.score > best;
+    if (isNew) saveBest(S.score);
+    $('over-score').textContent = S.score;
+    $('over-best').textContent = isNew ? 'New best score!' : 'Best score: ' + best;
+    $('over-level').textContent = S.level;
+    $('over-right').textContent = S.right + ' / ' + S.asked;
+    $('over-acc').textContent = (S.asked ? Math.round(100 * S.right / S.asked) : 0) + '%';
+    $('over-streak').textContent = S.bestStreak;
+    $('over-msg').textContent = S.level >= 6 ? 'You flew above the jet stream. Superb work!'
+      : S.level >= 4 ? 'You reached the clouds. Great flying!'
+      : S.level >= 2 ? 'Good climb. Can you get higher next time?'
+      : 'Every pilot starts somewhere. Have another go!';
+    var list = $('practise'); list.innerHTML = '';
+    S.missed.slice(-6).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
+    $('practise-card').hidden = S.missed.length === 0;
+    show('over');
+    $('btn-replay').focus();
+  }
+
+  function renderIntroBest() {
+    var b = loadBest();
+    $('intro-best').textContent = b ? 'Best score so far: ' + b : '';
+  }
+
+  /* ================= Controls ================= */
+  $('btn-start').addEventListener('click', function () { beep([523], 0.08); newGame(); });
+  $('btn-replay').addEventListener('click', function () { beep([523], 0.08); newGame(); });
+  ansButtons.forEach(function (b) {
+    b.addEventListener('click', function () { resolve(Number(b.dataset.i)); });
+  });
+  $('btn-pause').addEventListener('click', function () { setPaused(true); $('btn-resume').focus(); });
+  $('btn-resume').addEventListener('click', function () { setPaused(false); });
+  $('btn-sound').addEventListener('click', function () {
+    soundOn = !soundOn;
+    this.textContent = soundOn ? 'Sound on' : 'Sound off';
+    this.setAttribute('aria-pressed', String(soundOn));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!S || screens.game.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key >= '1' && e.key <= '4') { e.preventDefault(); resolve(Number(e.key) - 1); }
+    else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { setPaused(S.phase === 'asking'); }
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) setPaused(true); });
+
+  renderIntroBest();
+
+  // Exposed for automated tests.
+  window.BalloonMaths = {
+    makeQuestion: makeQuestion, levelConfig: levelConfig, pointsFor: pointsFor,
+    multiplierFor: multiplierFor, state: function () { return S; }
+  };
+})();
+</script>
+</body>
+</html>
