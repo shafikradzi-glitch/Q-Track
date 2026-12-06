@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balloon Maths</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one narrow column. Stats on top, a sky panel where the balloon
+   climbs one step per right answer, a burner-fuel timer, then four big answers. */
+:root {
+  color-scheme: light;
+  --sky: #cdeaf4;
+  --ink: #12344a;
+  --ink-soft: #4a6779;
+  --card: #fffdf6;
+  --balloon: #e4572e;
+  --sun: #ffc93c;
+  --good: #1f8f63;
+  --bad: #c8372d;
+  --display: "Baloo 2", "Trebuchet MS", "Arial Rounded MT Bold", sans-serif;
+  --body: "Nunito", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--sky);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+.app {
+  max-width: 560px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+[hidden] { display: none !important; }
+h1, h2 { font-family: var(--display); font-weight: 800; line-height: 1.05; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.4rem, 11vw, 3.6rem); }
+h2 { font-size: 1.35rem; }
+p { margin: 0; }
+
+.screen { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.card {
+  background: var(--card);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  padding: 16px 18px;
+}
+
+/* ---------- buttons ---------- */
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 4px solid var(--balloon); outline-offset: 3px; }
+.btn-main {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  background: var(--sun);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 12px 20px;
+  box-shadow: 0 5px 0 var(--ink);
+  transition: transform .08s, box-shadow .08s;
+}
+.btn-main:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+.btn-second { background: var(--card); font-size: 1.25rem; }
+.center { text-align: center; }
+.btn-row { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+
+/* ---------- badges and balloon designs ---------- */
+.toast {
+  position: fixed; z-index: 20; top: 10px; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 32px);
+  background: var(--ink); color: var(--card); font-weight: 800; text-align: center;
+  border: 3px solid var(--sun); border-radius: 14px; padding: 8px 16px;
+}
+.skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 14px; }
+.skin {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 4px 6px; min-width: 0;
+}
+.skin svg { width: 34px; display: block; }
+.skin-name { font-weight: 800; }
+.skin-how { font-size: .72rem; font-weight: 700; color: var(--ink-soft); line-height: 1.2; }
+.skin.sel { background: #fff1c4; box-shadow: 0 0 0 3px var(--ink); }
+.skin:disabled { cursor: default; border-style: dashed; color: var(--ink); }
+.skin:disabled svg { filter: grayscale(1); opacity: .45; }
+.badges { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .9rem; line-height: 1.3; }
+.badges li { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; color: var(--ink-soft); }
+.badges li.on { color: var(--ink); }
+.medal {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--display); font-weight: 800; font-size: 1.05rem; line-height: 1;
+  background: #dde8ed; color: #8ea3af; border: 2px dashed #8ea3af;
+}
+.medal.on { background: var(--sun); color: var(--ink); border: 3px solid var(--ink); }
+@media (min-width: 520px) { .badges { grid-template-columns: 1fr 1fr; } }
+
+.reset { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.reset-confirm { background: var(--card); border: 3px solid var(--bad); border-radius: 14px; padding: 12px 14px; display: grid; gap: 10px; }
+.reset-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.btn-small.danger { background: var(--bad); color: #fff; }
+
+/* ---------- times table map ---------- */
+.map { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; max-width: 400px; margin: 10px auto 8px; }
+.map > * { aspect-ratio: 1; display: grid; place-items: center; border-radius: 5px; font-size: .72rem; font-weight: 800; line-height: 1; }
+.map .h { color: var(--ink-soft); }
+.map .c { background: #dde8ed; cursor: pointer; }
+.map .c.learning, .sw.learning { background: var(--sun); }
+.map .c.needs, .sw.needs { background: var(--balloon); color: #fff; }
+.map .c.mastered, .sw.mastered { background: var(--good); color: #fff; }
+.map .c.sel { outline: 3px solid var(--ink); outline-offset: 1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .82rem; font-weight: 700; margin: 0; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 18px; border-radius: 5px; background: #dde8ed; display: grid; place-items: center; font-size: .7rem; font-weight: 800; }
+.map-detail { min-height: 1.5em; font-weight: 800; margin-top: 8px; }
+.map-note { font-size: .88rem; color: var(--ink-soft); }
+.btn-small {
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 6px 12px;
+  font-weight: 800;
+  font-size: .9rem;
+  min-height: 40px;
+}
+
+/* ---------- intro ---------- */
+.intro-head { display: flex; align-items: center; gap: 14px; }
+.intro-head #intro-craft { width: 84px; flex: none; }
+.intro-head svg { display: block; width: 100%; }
+.tagline { font-weight: 700; color: var(--ink-soft); }
+.rules { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.rules li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; }
+.rules .n {
+  font-family: var(--display); font-weight: 800;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--ink); color: var(--card);
+  display: grid; place-items: center;
+}
+.best-line { font-weight: 800; text-align: center; }
+
+/* ---------- game ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat {
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 6px 10px;
+  min-width: 0;
+}
+.stat .lbl { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.stat .val { font-family: var(--display); font-weight: 800; font-size: 1.45rem; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hearts { letter-spacing: 2px; color: var(--balloon); }
+.hearts .lost { color: #c9d5db; }
+
+.sky {
+  position: relative;
+  height: clamp(150px, 28vh, 230px);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: #8fd0ea;
+  overflow: hidden;
+}
+/* The world is seven panels tall: ground at the bottom, the Moon at the top.
+   --alt (0 to 1) slides it down so the craft appears to climb. */
+.world {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 700%;
+  background: linear-gradient(to top, #d6f0f8 0%, #8fd0ea 14%, #5aa3d6 34%, #3b62ab 52%, #1d2b63 70%, #0b1033 86%, #05071c 100%);
+  transform: translateY(calc(var(--alt, 0) * 85.714%));
+  transition: transform .9s cubic-bezier(.3,.9,.4,1);
+}
+.stars {
+  position: absolute; left: 0; right: 0; top: 0; height: 46%;
+  background-image: radial-gradient(#fff 1.1px, transparent 1.7px), radial-gradient(#fff 0.8px, transparent 1.4px);
+  background-size: 47px 43px, 71px 67px;
+  background-position: 5px 9px, 29px 37px;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+}
+.moon {
+  position: absolute; top: 1.2%; right: 9%; width: 46px; height: 46px; border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 35%, #cfcbb4 0 5px, transparent 6px),
+    radial-gradient(circle at 62% 62%, #cfcbb4 0 7px, transparent 8px),
+    radial-gradient(circle at 68% 25%, #cfcbb4 0 3px, transparent 4px),
+    #f4f1de;
+  box-shadow: 0 0 18px rgba(244,241,222,.55);
+}
+.ground {
+  position: absolute; left: -4%; right: -4%; bottom: 0; height: 1.8%;
+  background: #58b368; border-top: 3px solid var(--ink);
+  border-radius: 55% 45% 0 0 / 70% 50% 0 0;
+}
+.cloud { position: absolute; background: #fff; border-radius: 40px; opacity: .85; height: 22px; }
+.cloud::before { content: ""; position: absolute; background: #fff; border-radius: 50%; width: 46%; height: 190%; left: 18%; bottom: 20%; }
+.c1 { width: 90px; bottom: 9.5%; right: 8%; }
+.c2 { width: 64px; bottom: 6%; right: 40%; }
+.c3 { width: 74px; bottom: 15%; right: 30%; }
+.c4 { width: 84px; bottom: 21%; right: 6%; }
+.c5 { width: 60px; bottom: 27%; right: 46%; }
+.c6 { width: 70px; bottom: 34%; right: 14%; opacity: .6; }
+
+.craft { position: absolute; left: 12px; bottom: 12%; width: 54px; }
+.craft svg { display: block; width: 100%; animation: bob 2.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-5px); } }
+.flame { animation: flick .18s linear infinite alternate; }
+@keyframes flick { from { opacity: .55; } to { opacity: 1; } }
+.craft.boost .craft-in { animation: boost .7s cubic-bezier(.3,1.4,.5,1); }
+.craft.drop .craft-in { animation: drop 1.1s ease-in-out; }
+.craft.evolve .craft-in { animation: evolve .8s cubic-bezier(.3,1.6,.5,1); }
+@keyframes boost { 35% { transform: translateY(-22px) scale(1.06); } }
+@keyframes drop { 30% { transform: translateY(20px) rotate(-12deg); } 55% { transform: translateY(14px) rotate(9deg); } 80% { transform: translateY(4px) rotate(-4deg); } }
+@keyframes evolve { 0% { transform: scale(.2) rotate(-40deg); } 60% { transform: scale(1.25) translateY(-14px); } }
+
+.steps { position: absolute; left: 76px; top: 10px; bottom: 10px; width: 7px; display: flex; flex-direction: column-reverse; gap: 4px; }
+.steps i { flex: 1; border-radius: 4px; background: rgba(255,255,255,.5); border: 1px solid rgba(18,52,74,.35); }
+.steps i.on { background: var(--sun); border-color: var(--ink); }
+.qwrap {
+  position: absolute; inset: 0 8px 0 92px;
+  display: flex; align-items: center; justify-content: center;
+  text-align: center;
+}
+.plate {
+  background: rgba(255,253,246,.94);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 6px 14px 4px;
+  max-width: 100%;
+}
+
+/* ---------- end-of-game picture ---------- */
+.end-scene { height: 150px; flex: none; }
+.end-scene .world { transition: none; }
+.end-scene.cruise .craft { left: calc(50% - 27px); bottom: 26%; }
+.end-scene.crash .craft { left: calc(50% - 40px); bottom: -2%; }
+.end-scene.crash .craft-in { transform: rotate(102deg); }
+.end-scene.crash .craft svg, .end-scene.crash .flame { animation: none; }
+.end-scene.crash .flame { opacity: 0; }
+.smoke { position: absolute; bottom: 30%; width: 22px; height: 22px; border-radius: 50%; background: #6d7f8a; opacity: 0; animation: smoke 2.4s ease-out infinite; }
+.smoke.s1 { left: calc(50% - 6px); }
+.smoke.s2 { left: calc(50% + 14px); animation-delay: .8s; }
+.smoke.s3 { left: calc(50% - 26px); animation-delay: 1.6s; }
+@keyframes smoke { 0% { transform: translateY(0) scale(.5); opacity: .75; } 100% { transform: translateY(-80px) scale(1.8); opacity: 0; } }
+.end-scene.win .craft { left: 30%; bottom: 24%; }
+.end-scene.win .craft-in { transform: rotate(48deg); animation: drift 2.8s ease-in-out infinite alternate; }
+.end-scene.win .craft svg { animation: none; }
+@keyframes drift { from { transform: rotate(48deg) translateY(4px); } to { transform: rotate(48deg) translateY(-8px); } }
+.earth {
+  position: absolute; left: -15%; right: -15%; bottom: -150px; height: 190px; border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 30% 8%, #58b368 0 26px, transparent 27px),
+    radial-gradient(ellipse at 62% 5%, #58b368 0 34px, transparent 35px),
+    #3b82c4;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 24px rgba(120,190,255,.5);
+}
+.altitude { font-weight: 800; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+.question {
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(1.75rem, 8.4vw, 3.1rem);
+  line-height: 1.1; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.question .gap { color: var(--balloon); }
+.feedback { min-height: 1.4em; font-weight: 800; font-size: .95rem; line-height: 1.25; }
+.feedback.good { color: var(--good); }
+.feedback.bad { color: var(--bad); }
+
+.fuel { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-weight: 800; font-size: .8rem; }
+.fuel .track { height: 14px; border: 2px solid var(--ink); border-radius: 8px; background: var(--card); overflow: hidden; }
+.fuel .bar { height: 100%; width: 100%; background: var(--sun); transform-origin: left; }
+.fuel.low .bar { background: var(--balloon); }
+.fuel .secs { font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: right; }
+
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ans {
+  position: relative;
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(1.7rem, 8vw, 2.3rem);
+  font-variant-numeric: tabular-nums;
+  min-height: 74px;
+  background: var(--card);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 5px 0 var(--ink);
+  transition: transform .08s, box-shadow .08s, background .15s;
+}
+.ans .key { position: absolute; left: 10px; top: 6px; font-family: var(--body); font-size: .75rem; color: var(--ink-soft); }
+@media (hover: hover) { .ans:not(:disabled):hover { background: #fff1c4; } }
+.ans:not(:disabled):active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+.ans:disabled { cursor: default; color: var(--ink); opacity: 1; }
+.ans.right { background: #bfecd6; }
+.ans.wrong { background: #f6c3bd; animation: shake .35s; }
+.ans.dim { opacity: .45; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+.pause-cover {
+  position: absolute; inset: 0; background: var(--card);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+}
+
+/* ---------- game over ---------- */
+.final-score { font-family: var(--display); font-weight: 800; font-size: clamp(3rem, 16vw, 4.5rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.practise { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-family: var(--display); font-weight: 600; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; background: var(--sun); border: 2px solid var(--ink); border-radius: 10px; padding: 2px 10px; font-weight: 800; }
+
+@media (max-height: 620px) {
+  .app { gap: 8px; padding: 10px 16px; }
+  .sky { height: 130px; }
+  .ans { min-height: 60px; }
+}
+/* phone held sideways: question on the left, answers on the right */
+@media (max-height: 480px) and (orientation: landscape) {
+  .app { max-width: 900px; }
+  #screen-game {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "top stats" "sky answers" "fuel answers" ". .";
+    gap: 8px 14px;
+    align-items: center;
+  }
+  #screen-game .topbar { grid-area: top; }
+  #screen-game .stats { grid-area: stats; }
+  #screen-game .sky { grid-area: sky; }
+  #screen-game .fuel { grid-area: fuel; }
+  #screen-game .answers { grid-area: answers; align-self: stretch; }
+  .question { font-size: clamp(1.75rem, 4.6vw, 2.6rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .craft svg, .craft .craft-in, .flame, .ans.wrong, .end-scene.win .craft-in { animation: none !important; }
+  .world { transition: none; }
+  .smoke { animation: none; opacity: .6; }
+  .smoke.s2 { transform: translateY(-26px) scale(1.3); opacity: .4; }
+  .smoke.s3 { transform: translateY(-50px) scale(1.6); opacity: .25; }
+}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<main class="app">
+
+  <!-- ============ INTRO ============ -->
+  <section class="screen" id="screen-intro">
+    <div class="intro-head">
+      <span id="intro-craft"></span>
+      <div>
+        <h1>Balloon Maths</h1>
+        <p class="tagline">Multiply and divide to fly higher.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>How to play</h2>
+      <ol class="rules">
+        <li><span class="n">1</span><span>A times or divide question appears. <b>Tap the right answer</b> (or press <b>1</b>, <b>2</b>, <b>3</b>, <b>4</b> on a keyboard).</span></li>
+        <li><span class="n">2</span><span>Answer before the <b>burner fuel</b> runs out. Faster answers score more points.</span></li>
+        <li><span class="n">3</span><span>Get <b>3 right in a row</b> for double points, and <b>6 in a row</b> for triple points.</span></li>
+        <li><span class="n">4</span><span>Every <b>5 right answers</b> lifts you to a new level. Questions get harder, the fuel burns faster, and you win back one heart.</span></li>
+        <li><span class="n">5</span><span>Your balloon becomes a <b>jetpack</b> at level 4 and a <b>rocket</b> at level 6. Finish <b>level 7</b> to reach space.</span></li>
+        <li><span class="n">6</span><span>A wrong answer or an empty fuel bar costs a heart. Lose all <b>3 hearts</b> and you crash land.</span></li>
+        <li><span class="n">7</span><span>The game remembers the facts you miss. <b>Smart practice</b> brings them back until you master them.</span></li>
+        <li><span class="n">8</span><span>Earn <b>badges</b> to unlock new balloon designs.</span></li>
+      </ol>
+    </div>
+
+    <p class="best-line" id="intro-best"></p>
+    <button class="btn-main" id="btn-start" type="button">Start flying</button>
+    <button class="btn-main btn-second" id="btn-practice" type="button">Smart practice</button>
+    <p class="tagline center">Smart practice has no timer and no hearts. You get 12 questions, picked from the facts you find hardest.</p>
+    <button class="btn-main btn-second" id="btn-daily" type="button">Daily challenge</button>
+    <p class="tagline center" id="daily-line"></p>
+    <div class="card" id="rewards-card"></div>
+    <div class="card map-card"></div>
+    <div class="reset">
+      <button class="btn-small" id="btn-reset" type="button">Reset map and badges</button>
+      <div class="reset-confirm" id="reset-confirm" hidden>
+        <p><b>Clear the times table map, all badges and unlocked balloons?</b> This cannot be undone. Your best score and daily streak stay.</p>
+        <div class="reset-btns">
+          <button class="btn-small danger" id="btn-reset-yes" type="button">Yes, reset</button>
+          <button class="btn-small" id="btn-reset-no" type="button">Cancel</button>
+        </div>
+      </div>
+      <p class="map-note" id="reset-done" role="status"></p>
+    </div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section class="screen" id="screen-game" hidden>
+    <div class="topbar">
+      <span class="badge" id="streak-badge">Streak 0</span>
+      <span>
+        <button class="btn-small" id="btn-sound" type="button" aria-pressed="true">Sound on</button>
+        <button class="btn-small" id="btn-pause" type="button">Pause</button>
+      </span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="lbl" id="l-score">Score</div><div class="val" id="v-score">0</div></div>
+      <div class="stat"><div class="lbl" id="l-level">Level</div><div class="val" id="v-level">1</div></div>
+      <div class="stat"><div class="lbl" id="l-hearts">Hearts</div><div class="val hearts" id="v-hearts" role="img" aria-label="3 hearts left"></div></div>
+    </div>
+
+    <div class="sky" id="sky">
+      <div id="world-slot"></div>
+      <div class="craft" id="craft"><div class="craft-in" id="craft-in"></div></div>
+      <div class="steps" id="steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="qwrap">
+        <div class="plate">
+          <div class="altitude" id="v-altitude">Treetops</div>
+          <div class="question" id="question" aria-live="polite"></div>
+          <div class="feedback" id="feedback" aria-live="assertive"></div>
+        </div>
+      </div>
+      <div class="pause-cover" id="pause-cover" hidden>
+        <h2>Paused</h2>
+        <button class="btn-main" id="btn-resume" type="button">Keep flying</button>
+      </div>
+    </div>
+
+    <div class="fuel" id="fuel">
+      <span>Fuel</span>
+      <div class="track"><div class="bar" id="fuel-bar"></div></div>
+      <span class="secs" id="fuel-secs">15s</span>
+    </div>
+
+    <div class="answers" id="answers">
+      <button class="ans" type="button" data-i="0"><span class="key">1</span><span class="num"></span></button>
+      <button class="ans" type="button" data-i="1"><span class="key">2</span><span class="num"></span></button>
+      <button class="ans" type="button" data-i="2"><span class="key">3</span><span class="num"></span></button>
+      <button class="ans" type="button" data-i="3"><span class="key">4</span><span class="num"></span></button>
+    </div>
+  </section>
+
+  <!-- ============ GAME OVER ============ -->
+  <section class="screen" id="screen-over" hidden>
+    <div class="sky end-scene" id="end-scene" role="img"></div>
+    <div>
+      <h1 id="over-title">Flight over</h1>
+      <p class="tagline" id="over-msg"></p>
+    </div>
+    <div class="card" style="text-align:center">
+      <div id="over-label" style="font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem;color:var(--ink-soft)">Your score</div>
+      <div class="final-score" id="over-score">0</div>
+      <p id="over-best" style="font-weight:800"></p>
+    </div>
+    <div class="card" id="new-badges" hidden></div>
+    <div class="summary" id="over-summary">
+      <div class="stat"><div class="lbl" id="l-over-level">Level reached</div><div class="val" id="over-level">1</div></div>
+      <div class="stat"><div class="lbl">Right answers</div><div class="val" id="over-right">0 / 0</div></div>
+      <div class="stat"><div class="lbl">Accuracy</div><div class="val" id="over-acc">0%</div></div>
+      <div class="stat"><div class="lbl">Longest streak</div><div class="val" id="over-streak">0</div></div>
+    </div>
+    <p class="tagline center" id="over-note">Everyone gets the same 20 questions today, so you can compare scores with your class.</p>
+    <div class="card" id="practise-card">
+      <h2>Facts to practise</h2>
+      <ul class="practise" id="practise"></ul>
+    </div>
+    <div class="btn-row">
+      <button class="btn-main" id="btn-replay" type="button">Play again</button>
+      <button class="btn-main btn-second" id="btn-menu" type="button">Menu</button>
+    </div>
+    <div class="card map-card"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Pure game logic ================= */
+  var MAX_LIVES = 3, PER_LEVEL = 5;
+  var ALTITUDES = ['Treetops', 'Rooftops', 'Hilltops', 'Cloud line', 'Mountain peaks', 'Jet stream', 'Edge of space'];
+  var FINAL_LEVEL = ALTITUDES.length;      // finish this level to reach space
+  var rand = Math.random;                  // swapped for a seeded generator by the daily challenge
+
+  function rnd(a, b) { return a + Math.floor(rand() * (b - a + 1)); }
+  function pick(arr) { return arr[rnd(0, arr.length - 1)]; }
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) { var j = rnd(0, i), t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+
+  // What each level asks, and how long the fuel lasts (seconds).
+  function levelConfig(level) {
+    if (level <= 1) return { kinds: ['mul'], maxTable: 5, time: 15 };
+    if (level === 2) return { kinds: ['mul', 'div'], maxTable: 6, time: 14 };
+    if (level === 3) return { kinds: ['mul', 'div'], maxTable: 9, time: 13 };
+    if (level === 4) return { kinds: ['mul', 'div', 'missing'], maxTable: 12, time: 12 };
+    if (level === 5) return { kinds: ['mul', 'div', 'missing', 'big'], maxTable: 12, time: 12 };
+    return { kinds: ['mul', 'div', 'missing', 'big', 'tens'], maxTable: 12, time: Math.max(7, 17 - level) };
+  }
+
+  // Every question is "a op b = c" with one of a, b, c hidden.
+  function makeEquation(level) {
+    var cfg = levelConfig(level), kind = pick(cfg.kinds);
+    var x, y;
+    if (kind === 'big') { x = rnd(12, 19); y = rnd(3, 9); }
+    else if (kind === 'tens') { x = 10 * rnd(2, 9); y = rnd(2, 9); }
+    else { x = rnd(2, cfg.maxTable); y = rnd(2, level <= 1 ? 10 : cfg.maxTable); }
+    var eq = buildEq(kind, x, y);
+    eq.fact = factKey(x, y);   // null for sums outside the 2 to 12 tables
+    return eq;
+  }
+
+  function buildEq(kind, x, y) {
+    var p = x * y;
+    if (kind === 'mul') return { a: x, op: '×', b: y, c: p, hide: 'c' };
+    if (kind === 'div') return { a: p, op: '÷', b: x, c: y, hide: 'c' };
+    if (kind === 'missing') {
+      return rand() < 0.5
+        ? { a: x, op: '×', b: y, c: p, hide: rand() < 0.5 ? 'a' : 'b' }
+        : { a: p, op: '÷', b: x, c: y, hide: 'b' };
+    }
+    // big and tens: half multiply, half divide
+    return rand() < 0.5
+      ? { a: x, op: '×', b: y, c: p, hide: 'c' }
+      : { a: p, op: '÷', b: y, c: x, hide: 'c' };
+  }
+
+  // Three wrong answers that look like real mistakes (off by one group, off by one, etc.).
+  function makeOptions(eq) {
+    var ans = eq[eq.hide], pool = [];
+    if (eq.op === '×' && eq.hide === 'c') {
+      pool.push(eq.a * (eq.b + 1), eq.a * (eq.b - 1), (eq.a + 1) * eq.b, (eq.a - 1) * eq.b, ans + 10, ans - 10, ans + 1, ans - 1, ans + 2, ans - 2);
+    } else {
+      pool.push(ans + 1, ans - 1, ans + 2, ans - 2, ans + 3, ans - 3);
+      if (ans >= 20) pool.push(ans + 10, ans - 10);
+    }
+    var seen = {}, wrong = [];
+    seen[ans] = true;
+    shuffle(pool).forEach(function (v) {
+      if (wrong.length < 3 && v > 0 && !seen[v]) { seen[v] = true; wrong.push(v); }
+    });
+    for (var k = 4; wrong.length < 3; k++) {
+      if (!seen[ans + k]) { seen[ans + k] = true; wrong.push(ans + k); }
+    }
+    return shuffle(wrong.concat([ans]));
+  }
+
+  function eqText(eq, reveal) {
+    function part(k) { return (eq.hide === k && !reveal) ? '?' : String(eq[k]); }
+    return part('a') + ' ' + eq.op + ' ' + part('b') + ' = ' + part('c');
+  }
+
+  function makeQuestion(level, avoidText) {
+    var eq, text, tries = 0;
+    do { eq = makeEquation(level); text = eqText(eq, false); tries++; } while (text === avoidText && tries < 20);
+    return finishQuestion(eq, levelConfig(level).time);
+  }
+
+  function finishQuestion(eq, time) {
+    return { eq: eq, fact: eq.fact || null, text: eqText(eq, false), full: eqText(eq, true),
+             answer: eq[eq.hide], options: makeOptions(eq), time: time };
+  }
+
+  /* ================= Fact memory (smart practice) ================= */
+  // One record per times-table fact, 2x2 up to 12x12. 7x8 and 8x7 are the same fact,
+  // and 56 ÷ 7 counts towards it too. s = right answers in a row.
+  var FACT_MIN = 2, FACT_MAX = 12, MASTER_STREAK = 3, ROUND = 12;
+  var STATS_KEY = 'balloon-maths-facts';
+  var WEIGHTS = { needs: 8, learning: 3, untried: 2, mastered: 0.5 };
+  var ALL_FACTS = [];
+  for (var fa = FACT_MIN; fa <= FACT_MAX; fa++) for (var fb = fa; fb <= FACT_MAX; fb++) ALL_FACTS.push(fa + 'x' + fb);
+
+  function factKey(x, y) {
+    var lo = Math.min(x, y), hi = Math.max(x, y);
+    return (lo >= FACT_MIN && hi <= FACT_MAX) ? lo + 'x' + hi : null;
+  }
+  function loadStats() {
+    try { var o = JSON.parse(localStorage.getItem(STATS_KEY)); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }
+    catch (e) { return {}; }
+  }
+  function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch (e) { /* kept for this visit only */ } }
+  var stats = loadStats();
+
+  function factStatus(key) {
+    var f = stats[key];
+    if (!f || typeof f.s !== 'number') return 'untried';
+    if (f.s >= MASTER_STREAK) return 'mastered';
+    return f.s > 0 ? 'learning' : 'needs';     // needs = the last answer was wrong
+  }
+  // Returns true when this answer has just mastered the fact.
+  function recordFact(key, right) {
+    if (!key) return false;
+    var was = factStatus(key), f = stats[key];
+    if (was === 'untried') f = stats[key] = { r: 0, w: 0, s: 0 };
+    if (right) { f.r = (f.r || 0) + 1; f.s++; } else { f.w = (f.w || 0) + 1; f.s = 0; }
+    saveStats();
+    return was !== 'mastered' && factStatus(key) === 'mastered';
+  }
+  function factCounts() {
+    var c = { mastered: 0, needs: 0, learning: 0, untried: 0 };
+    ALL_FACTS.forEach(function (k) { c[factStatus(k)]++; });
+    return c;
+  }
+  // Weak facts come up most, mastered facts only now and then.
+  function pickPracticeFact(avoidKey) {
+    var total = 0, pool = ALL_FACTS.filter(function (k) { return k !== avoidKey; });
+    var w = pool.map(function (k) { var v = WEIGHTS[factStatus(k)]; total += v; return v; });
+    var r = rand() * total;
+    for (var i = 0; i < pool.length; i++) { r -= w[i]; if (r < 0) return pool[i]; }
+    return pool[pool.length - 1];
+  }
+  function makePracticeQuestion(key) {
+    var xy = key.split('x').map(Number);
+    if (rand() < 0.5) xy.reverse();
+    var eq = buildEq(pick(['mul', 'div', 'missing']), xy[0], xy[1]);
+    eq.fact = key;
+    return finishQuestion(eq, 0);
+  }
+
+  function multiplierFor(streak) { return streak >= 6 ? 3 : streak >= 3 ? 2 : 1; }
+  function pointsFor(secondsLeft, streak) { return (10 + Math.ceil(Math.max(0, secondsLeft))) * multiplierFor(streak); }
+
+  /* ================= Storage and sound ================= */
+  var BEST_KEY = 'balloon-maths-best';
+  function loadBest() { try { return parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; } }
+  function saveBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* play on without it */ } }
+
+  var soundOn = true, audio = null;
+  function beep(freqs, dur) {
+    if (!soundOn) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      var t = audio.currentTime;
+      freqs.forEach(function (f, i) {
+        var o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.12, t + i * dur);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (i + 1) * dur);
+        o.connect(g); g.connect(audio.destination);
+        o.start(t + i * dur); o.stop(t + (i + 1) * dur);
+      });
+    } catch (e) { /* no sound available */ }
+  }
+
+  /* ================= Daily challenge ================= */
+  // The same 20 questions for everyone on the same date: the date seeds the random numbers.
+  var DAILY_N = 20, DAILY_TIME = 12, DAILY_KEY = 'balloon-maths-daily';
+
+  function seededRand(seed) {
+    var h = 1779033703 ^ seed.length, i;
+    for (i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+    var a = h >>> 0;
+    return function () {
+      a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function dailyQuestions(dateStr) {
+    var keep = rand, out = [], seen = {};
+    rand = seededRand('balloon-maths-' + dateStr);
+    try {
+      for (var i = 0; i < DAILY_N; i++) {
+        var q, tries = 0, level = 2 + Math.floor(i / 5);     // five each of levels 2, 3, 4, 5
+        do { q = makeQuestion(level); tries++; } while (seen[q.text] && tries < 50);
+        seen[q.text] = true;
+        q.time = DAILY_TIME;
+        out.push(q);
+      }
+    } finally { rand = keep; }
+    return out;
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function dateStr(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function dayBefore(str) { var p = str.split('-').map(Number); return dateStr(new Date(p[0], p[1] - 1, p[2] - 1)); }
+  function loadDaily() {
+    try {
+      var o = JSON.parse(localStorage.getItem(DAILY_KEY));
+      if (o && typeof o.last === 'string' && typeof o.streak === 'number' && typeof o.best === 'number') return o;
+    } catch (e) { /* start fresh */ }
+    return { last: '', streak: 0, best: 0 };
+  }
+  // What to show for a given day: that day's best score (or null) and the live day streak.
+  function dailyInfo(today) {
+    var d = loadDaily();
+    return {
+      best: d.last === today ? d.best : null,
+      streak: (d.last === today || d.last === dayBefore(today)) ? d.streak : 0
+    };
+  }
+  function recordDaily(score, today) {
+    var d = loadDaily();
+    if (d.last === today) d.best = Math.max(d.best, score);
+    else { d.streak = d.last === dayBefore(today) ? d.streak + 1 : 1; d.best = score; d.last = today; }
+    try { localStorage.setItem(DAILY_KEY, JSON.stringify(d)); } catch (e) { /* not saved */ }
+    return dailyInfo(today);
+  }
+  function days(n) { return n + (n === 1 ? ' day' : ' days'); }
+
+  /* ================= Badges and balloon designs ================= */
+  var BADGES = [
+    { id: 'first-flight', glyph: '1', name: 'First flight', how: 'Finish a flight' },
+    { id: 'streak5', glyph: '5', name: 'On a roll', how: 'Get 5 right in a row in a flight or daily challenge' },
+    { id: 'streak10', glyph: '10', name: 'Unstoppable', how: 'Get 10 right in a row in a flight or daily challenge' },
+    { id: 'clean-level', glyph: '✓', name: 'Clean climb', how: 'Finish a level with no mistakes' },
+    { id: 'jetpack', glyph: 'J', name: 'Jetpack pilot', how: 'Reach level 4' },
+    { id: 'rocket', glyph: 'R', name: 'Rocket pilot', how: 'Reach level 6' },
+    { id: 'space', glyph: '★', name: 'Astronaut', how: 'Finish level 7 and reach space' },
+    { id: 'practice-perfect', glyph: '12', name: 'Perfect practice', how: 'Get 12 out of 12 in smart practice' },
+    { id: 'master10', glyph: '10', name: 'Fact collector', how: 'Master 10 facts on the map' },
+    { id: 'master33', glyph: '33', name: 'Half the table', how: 'Master 33 facts on the map' },
+    { id: 'daily1', glyph: 'D', name: 'Daily flyer', how: 'Finish a daily challenge' },
+    { id: 'daily3', glyph: '3', name: 'Three in a row', how: 'Play the daily challenge 3 days running' }
+  ];
+  // Each balloon design is unlocked by one badge. The colours carry over to the jetpack and rocket.
+  var SKINS = [
+    { id: 'classic', name: 'Classic', main: '#e4572e', stripe: '#ffc93c', badge: null },
+    { id: 'ocean', name: 'Ocean', main: '#2d7dd2', stripe: '#e8f6ff', badge: 'streak5' },
+    { id: 'forest', name: 'Forest', main: '#2a9d6f', stripe: '#d7f171', badge: 'master10' },
+    { id: 'candy', name: 'Candy', main: '#e85d9c', stripe: '#fff3b0', badge: 'daily1' },
+    { id: 'sunset', name: 'Sunset', main: '#7b4bb7', stripe: '#ff9f43', badge: 'jetpack' },
+    { id: 'galaxy', name: 'Galaxy', main: '#1d2b63', stripe: '#ffc93c', badge: 'space' }
+  ];
+  var REWARDS_KEY = 'balloon-maths-rewards';
+  function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+  function loadRewards() {
+    var r = { badges: {}, skin: 'classic' };
+    try {
+      var o = JSON.parse(localStorage.getItem(REWARDS_KEY));
+      if (o && o.badges && typeof o.badges === 'object') BADGES.forEach(function (b) { if (o.badges[b.id]) r.badges[b.id] = true; });
+      if (o && byId(SKINS, o.skin)) r.skin = o.skin;
+    } catch (e) { /* start fresh */ }
+    if (!skinUnlocked(byId(SKINS, r.skin), r)) r.skin = 'classic';
+    return r;
+  }
+  function saveRewards() { try { localStorage.setItem(REWARDS_KEY, JSON.stringify(rewards)); } catch (e) { /* kept for this visit only */ } }
+  function skinUnlocked(skin, r) { return !!skin && (!skin.badge || !!(r || rewards).badges[skin.badge]); }
+  var rewards = loadRewards();
+  var toastTimer = 0, toastNames = [];
+
+  // Gives a badge once. Returns true when it is new.
+  function award(id) {
+    var b = byId(BADGES, id);
+    if (!b || rewards.badges[id]) return false;
+    rewards.badges[id] = true;
+    saveRewards();
+    if (S) S.newBadges.push(id);
+    toastNames.push(b.name);
+    var t = document.getElementById('toast');
+    t.textContent = (toastNames.length > 1 ? 'Badges earned: ' : 'Badge earned: ') + toastNames.join(', ');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; toastNames = []; }, 3200);
+    return true;
+  }
+  function selectSkin(id) {
+    var k = byId(SKINS, id);
+    if (!skinUnlocked(k)) return false;
+    rewards.skin = id; saveRewards();
+    return true;
+  }
+  function skinFor(badgeId) { for (var i = 0; i < SKINS.length; i++) if (SKINS[i].badge === badgeId) return SKINS[i]; return null; }
+  function medal(b, earned) { return '<span class="medal' + (earned ? ' on' : '') + '" aria-hidden="true">' + b.glyph + '</span>'; }
+
+  function renderRewards() {
+    var earned = BADGES.filter(function (b) { return rewards.badges[b.id]; }).length;
+    var html = '<h2>Balloons and badges</h2><p><b>' + earned + ' of ' + BADGES.length + '</b> badges earned. Pick your balloon:</p><div class="skins">';
+    SKINS.forEach(function (k) {
+      var open = skinUnlocked(k), sel = rewards.skin === k.id;
+      html += '<button type="button" class="skin' + (sel ? ' sel' : '') + '" data-skin="' + k.id + '"' + (open ? '' : ' disabled') +
+        ' aria-pressed="' + sel + '">' + craftSVG('balloon', k.id) + '<span class="skin-name">' + k.name + '</span>' +
+        '<span class="skin-how">' + (open ? (sel ? 'Flying now' : 'Tap to use') : 'Needs: ' + byId(BADGES, k.badge).name) + '</span></button>';
+    });
+    html += '</div><ul class="badges">';
+    BADGES.forEach(function (b) {
+      var on = !!rewards.badges[b.id], k = skinFor(b.id);
+      html += '<li class="' + (on ? 'on' : '') + '">' + medal(b, on) + '<span><b>' + b.name + '</b>' + (on ? ' (earned)' : '') +
+        '<br>' + b.how + (k ? '. Unlocks the ' + k.name + ' balloon' : '') + '.</span></li>';
+    });
+    $('rewards-card').innerHTML = html + '</ul>';
+    $('intro-craft').innerHTML = craftSVG('balloon');
+  }
+
+  /* ================= The craft and the sky ================= */
+  var INK = '#12344a';
+  var CRAFT = {
+    balloon: '<svg viewBox="0 0 60 92" aria-hidden="true">' +
+      '<path d="M30 2C13 2 3 15 3 30c0 15 12 27 20 36h14c8-9 20-21 20-36C57 15 47 2 30 2z" fill="{M}" stroke="' + INK + '" stroke-width="3"/>' +
+      '<path d="M30 2c-8 6-11 17-11 28s4 26 6 36h10c2-10 6-25 6-36S38 8 30 2z" fill="{S}" stroke="' + INK + '" stroke-width="2.5"/>' +
+      '<path d="M23 66l2 10M37 66l-2 10" stroke="' + INK + '" stroke-width="2.5"/>' +
+      '<rect x="21" y="76" width="18" height="13" rx="3" fill="#9a6a3a" stroke="' + INK + '" stroke-width="3"/></svg>',
+    jetpack: '<svg viewBox="0 0 60 92" aria-hidden="true">' +
+      '<path class="flame" d="M9 60l5.500 22 5.500-22zM40 60l5.500 22 5.500-22z" fill="#ffc93c" stroke="#e4572e" stroke-width="2.500" stroke-linejoin="round"/>' +
+      '<rect x="8" y="30" width="12" height="31" rx="5" fill="#a9bcc6" stroke="' + INK + '" stroke-width="3"/>' +
+      '<rect x="40" y="30" width="12" height="31" rx="5" fill="#a9bcc6" stroke="' + INK + '" stroke-width="3"/>' +
+      '<path d="M23 62v14M37 62v14" stroke="' + INK + '" stroke-width="6" stroke-linecap="round"/>' +
+      '<rect x="19" y="32" width="22" height="32" rx="8" fill="{M}" stroke="' + INK + '" stroke-width="3"/>' +
+      '<circle cx="30" cy="18" r="13" fill="#fffdf6" stroke="' + INK + '" stroke-width="3"/>' +
+      '<rect x="21" y="13" width="18" height="9" rx="4.500" fill="#8fd0ea" stroke="' + INK + '" stroke-width="2.500"/></svg>',
+    rocket: '<svg viewBox="0 0 60 92" aria-hidden="true">' +
+      '<path class="flame" d="M21 66l9 24 9-24z" fill="#ffc93c" stroke="#e4572e" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="M16 48L4 68l12-3zM44 48l12 20-12-3z" fill="{M}" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="M30 3c10 11 14 26 14 42v21H16V45C16 29 20 14 30 3z" fill="#fffdf6" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="M30 3c5 5.500 8.500 12 10.800 19H19.200C21.500 15 25 8.500 30 3z" fill="{M}" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>' +
+      '<circle cx="30" cy="38" r="6.500" fill="#8fd0ea" stroke="' + INK + '" stroke-width="3"/></svg>'
+  };
+  function craftSVG(stage, skinId) {
+    var k = byId(SKINS, skinId || rewards.skin) || SKINS[0];
+    return CRAFT[stage].replace(/\{M\}/g, k.main).replace(/\{S\}/g, k.stripe);
+  }
+  var CRAFT_NAME = { balloon: 'Balloon', jetpack: 'Jetpack', rocket: 'Rocket' };
+  var WORLD_HTML = '<div class="world"><div class="stars"></div><div class="moon"></div>' +
+    '<span class="cloud c1"></span><span class="cloud c2"></span><span class="cloud c3"></span>' +
+    '<span class="cloud c4"></span><span class="cloud c5"></span><span class="cloud c6"></span><div class="ground"></div></div>';
+  var TOTAL_STEPS = FINAL_LEVEL * PER_LEVEL;
+
+  // How far up the sky the craft is, from 0 (ground) to 1 (space).
+  function altitudeOf(s) {
+    if (s.mode === 'flight') return Math.min(1, ((s.level - 1) * PER_LEVEL + s.inLevel) / TOTAL_STEPS);
+    if (s.mode === 'daily') return s.right / DAILY_N;
+    return 0.4 * s.right / ROUND;
+  }
+  // Balloon for levels 1 to 3, jetpack for 4 and 5, rocket for 6 and 7.
+  function stageFor(alt) {
+    return alt >= 5 * PER_LEVEL / TOTAL_STEPS - 1e-9 ? 'rocket' : alt >= 3 * PER_LEVEL / TOTAL_STEPS - 1e-9 ? 'jetpack' : 'balloon';
+  }
+
+  /* ================= Game state and screen ================= */
+  var $ = function (id) { return document.getElementById(id); };
+  var screens = { intro: $('screen-intro'), game: $('screen-game'), over: $('screen-over') };
+  var ansButtons = Array.prototype.slice.call(document.querySelectorAll('.ans'));
+  var S = null;          // current game state
+  var rafId = 0, nextTimer = 0;
+
+  $('world-slot').outerHTML = WORLD_HTML;
+
+  function show(name) {
+    Object.keys(screens).forEach(function (k) { screens[k].hidden = (k !== name); });
+    window.scrollTo(0, 0);
+  }
+
+  function newGame(mode) {
+    clearTimeout(nextTimer); cancelAnimationFrame(rafId);
+    S = {
+      mode: mode === 'practice' || mode === 'daily' ? mode : 'flight',
+      phase: 'idle',      // 'asking' | 'feedback' | 'paused' | 'over'
+      score: 0, lives: MAX_LIVES, level: 1, inLevel: 0,
+      streak: 0, bestStreak: 0, right: 0, asked: 0,
+      q: null, deadline: 0, remaining: 0, missed: [],
+      stage: '', won: false, bonus: 0, levelClean: true, newBadges: [],
+      retry: [], newMastered: 0,          // practice: missed facts waiting to come back
+      dailyDate: '', dailySet: null       // daily: today's date and its 20 questions
+    };
+    if (S.mode === 'daily') { S.dailyDate = dateStr(new Date()); S.dailySet = dailyQuestions(S.dailyDate); }
+    var labels = { flight: ['Score', 'Level', 'Hearts'], daily: ['Score', 'Question', 'Right'], practice: ['Question', 'Right', 'Mastered'] }[S.mode];
+    $('l-score').textContent = labels[0];
+    $('l-level').textContent = labels[1];
+    $('l-hearts').textContent = labels[2];
+    $('pause-cover').hidden = true;
+    $('fuel').hidden = S.mode === 'practice';
+    $('btn-pause').hidden = S.mode === 'practice';
+    $('steps').hidden = S.mode !== 'flight';
+    $('v-hearts').classList.toggle('hearts', S.mode === 'flight');
+    $('v-hearts').removeAttribute('aria-label');
+    $('craft').className = 'craft';
+    show('game');
+    nextQuestion();
+  }
+
+  function animateCraft(name) {
+    var el = $('craft');
+    el.className = 'craft';
+    void el.offsetWidth;                 // restart the animation
+    el.classList.add(name);
+  }
+
+  // Moves the sky and swaps the craft. Returns true when the craft has just changed.
+  function renderScene() {
+    var alt = altitudeOf(S), stage = stageFor(alt), changed = stage !== S.stage, first = S.stage === '';
+    $('sky').style.setProperty('--alt', alt);
+    if (changed) { S.stage = stage; $('craft-in').innerHTML = craftSVG(stage); }
+    return changed && !first;
+  }
+
+  function renderStats() {
+    var m = multiplierFor(S.streak + 1), streakText = 'Streak ' + S.streak + (m > 1 ? '  ·  next answer ×' + m : '');
+    if (S.mode === 'flight') {
+      $('v-score').textContent = S.score;
+      $('v-level').textContent = S.level;
+      var h = '';
+      for (var i = 0; i < MAX_LIVES; i++) h += '<span class="' + (i < S.lives ? '' : 'lost') + '">♥</span>';
+      $('v-hearts').innerHTML = h;
+      $('v-hearts').setAttribute('aria-label', S.lives + (S.lives === 1 ? ' heart left' : ' hearts left'));
+      $('streak-badge').textContent = streakText;
+      $('v-altitude').textContent = ALTITUDES[Math.min(S.level, ALTITUDES.length) - 1];
+      Array.prototype.forEach.call($('steps').children, function (el, i) { el.classList.toggle('on', i < S.inLevel); });
+    } else if (S.mode === 'daily') {
+      $('v-score').textContent = S.score;
+      $('v-level').textContent = Math.min(S.asked + (S.phase === 'asking' ? 1 : 0), DAILY_N) + ' / ' + DAILY_N;
+      $('v-hearts').textContent = S.right;
+      $('streak-badge').textContent = streakText;
+      $('v-altitude').textContent = 'Daily challenge';
+    } else {
+      $('v-score').textContent = Math.min(S.asked + (S.phase === 'asking' ? 1 : 0), ROUND) + ' / ' + ROUND;
+      $('v-level').textContent = S.right;
+      $('v-hearts').textContent = factCounts().mastered + ' / ' + ALL_FACTS.length;
+      $('streak-badge').textContent = 'Smart practice';
+      $('v-altitude').textContent = 'Take your time';
+    }
+    return renderScene();
+  }
+
+  function nextPracticeQuestion() {
+    var last = S.q && S.q.fact, key = null;
+    for (var i = 0; i < S.retry.length; i++) {
+      if (S.retry[i].due <= S.asked && S.retry[i].key !== last) { key = S.retry.splice(i, 1)[0].key; break; }
+    }
+    return makePracticeQuestion(key || pickPracticeFact(last));
+  }
+
+  function nextQuestion() {
+    S.q = S.mode === 'practice' ? nextPracticeQuestion()
+        : S.mode === 'daily' ? S.dailySet[S.asked]
+        : makeQuestion(S.level, S.q && S.q.text);
+    S.phase = 'asking';
+    S.remaining = S.q.time * 1000;
+    S.deadline = performance.now() + S.remaining;
+    $('question').innerHTML = S.q.text.replace('?', '<span class="gap">?</span>');
+    $('feedback').textContent = '';
+    $('feedback').className = 'feedback';
+    ansButtons.forEach(function (b, i) {
+      b.className = 'ans'; b.disabled = false;
+      b.querySelector('.num').textContent = S.q.options[i];
+    });
+    $('btn-pause').disabled = false;
+    renderStats();
+    cancelAnimationFrame(rafId);
+    if (S.mode !== 'practice') tick();
+  }
+
+  function renderFuel() {
+    var frac = Math.max(0, S.remaining / (S.q.time * 1000));
+    $('fuel-bar').style.transform = 'scaleX(' + frac + ')';
+    $('fuel').classList.toggle('low', frac < 0.3);
+    $('fuel-secs').textContent = Math.ceil(S.remaining / 1000) + 's';
+  }
+
+  function tick() {
+    if (S.phase !== 'asking') return;
+    S.remaining = S.deadline - performance.now();
+    renderFuel();
+    if (S.remaining <= 0) { resolve(-1); return; }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // choice: index of the tapped answer, or -1 when the fuel ran out.
+  function resolve(choice) {
+    if (!S || S.phase !== 'asking') return;      // ignores double taps and late key presses
+    S.phase = 'feedback';
+    cancelAnimationFrame(rafId);
+    S.remaining = Math.max(0, S.deadline - performance.now());
+    S.asked++;
+    var q = S.q, correctIdx = q.options.indexOf(q.answer);
+    var isRight = choice === correctIdx;
+    var fb = $('feedback'), wait = 900, text, sound = [660, 880], levelDone = false;
+
+    ansButtons.forEach(function (b, i) {
+      b.disabled = true;
+      if (i === correctIdx) b.classList.add('right');
+      else if (i === choice) b.classList.add('wrong');
+      else b.classList.add('dim');
+    });
+    $('btn-pause').disabled = true;
+
+    var mastered = recordFact(q.fact, isRight);
+    if (mastered) {
+      S.newMastered++;
+      var nMastered = factCounts().mastered;
+      if (nMastered >= 10) award('master10');
+      if (nMastered >= 33) award('master33');
+    }
+
+    if (isRight) {
+      S.streak++; S.right++;
+      S.bestStreak = Math.max(S.bestStreak, S.streak);
+      if (S.mode === 'practice') {
+        text = mastered ? 'Correct! Fact mastered!' : 'Correct!';
+        if (mastered) { wait = 1300; sound = [523, 659, 784, 1047]; }
+      } else {
+        var gained = pointsFor(S.remaining / 1000, S.streak), mult = multiplierFor(S.streak);
+        S.score += gained;
+        if (S.streak >= 5) award('streak5');
+        if (S.streak >= 10) award('streak10');
+        text = '+' + gained + (mult > 1 ? '  (×' + mult + ' streak)' : '');
+        if (S.mode === 'flight') {
+          S.inLevel++;
+          if (S.inLevel >= PER_LEVEL) {
+            levelDone = true; sound = [523, 659, 784, 1047];
+            if (S.levelClean) award('clean-level');
+            S.levelClean = true;
+            if (S.level >= FINAL_LEVEL) {            // the last level is finished: space!
+              S.won = true;
+              award('space');
+              S.bonus = 100 * S.lives;
+              S.score += S.bonus;
+              text = '+' + gained + '  ·  You reached space!';
+              wait = 1800;
+            } else {
+              S.level++; S.inLevel = 0;
+              var healed = S.lives < MAX_LIVES;
+              if (healed) S.lives++;
+              if (S.level >= 4) award('jetpack');
+              if (S.level >= 6) award('rocket');
+              text = '+' + gained + '  ·  Level ' + S.level + '!' + (healed ? ' +1 heart' : '');
+              wait = 1500;
+            }
+          }
+        }
+      }
+      fb.className = 'feedback good';
+    } else {
+      S.streak = 0;
+      S.levelClean = false;
+      S.missed.push(q.full);
+      if (S.mode === 'flight') S.lives--;
+      if (S.mode === 'practice') S.retry.push({ key: q.fact, due: S.asked + 2 });   // back after two other questions
+      text = (choice === -1 ? 'Out of fuel! ' : 'Not quite. ') + q.full;
+      fb.className = 'feedback bad';
+      $('question').textContent = q.full;
+      sound = [220, 160];
+      wait = 1900;
+    }
+
+    var evolved = renderStats();
+    if (evolved) {
+      text += '  ' + CRAFT_NAME[S.stage] + ' unlocked!';
+      wait = Math.max(wait, 1600); sound = [523, 659, 784, 1047];
+      animateCraft('evolve');
+    } else {
+      animateCraft(isRight ? 'boost' : 'drop');
+    }
+    if (levelDone) Array.prototype.forEach.call($('steps').children, function (el) { el.classList.add('on'); });
+    fb.textContent = text;
+    beep(sound, isRight ? 0.09 : 0.14);
+
+    var finished = S.mode === 'flight' ? (S.won || S.lives <= 0)
+                 : S.asked >= (S.mode === 'daily' ? DAILY_N : ROUND);
+    nextTimer = setTimeout(finished ? gameOver : nextQuestion, wait);
+  }
+
+  function setPaused(p) {
+    if (!S) return;
+    if (p && S.phase === 'asking' && S.mode !== 'practice') {
+      S.remaining = S.deadline - performance.now();
+      S.phase = 'paused';
+      cancelAnimationFrame(rafId);
+      $('pause-cover').hidden = false;
+    } else if (!p && S.phase === 'paused') {
+      S.deadline = performance.now() + S.remaining;
+      S.phase = 'asking';
+      $('pause-cover').hidden = true;
+      tick();
+    }
+  }
+
+  /* ================= End screen ================= */
+  // kind: 'crash' (on the ground), 'win' (in space, Moon ahead) or 'cruise' (floating where it got to).
+  function buildEndScene(kind, alt, stage, label) {
+    var el = $('end-scene');
+    el.className = 'sky end-scene ' + kind;
+    el.innerHTML = WORLD_HTML + (kind === 'win' ? '<div class="earth"></div>' : '') +
+      '<div class="craft"><div class="craft-in">' + craftSVG(stage) + '</div></div>' +
+      (kind === 'crash' ? '<span class="smoke s1"></span><span class="smoke s2"></span><span class="smoke s3"></span>' : '');
+    el.style.setProperty('--alt', alt);
+    el.setAttribute('aria-label', label);
+  }
+
+  function gameOver() {
+    S.phase = 'over';
+    var stage = S.stage || 'balloon', alt = altitudeOf(S), acc = S.asked ? Math.round(100 * S.right / S.asked) : 0;
+    var set = function (id, t) { $(id).textContent = t; };
+    $('over-summary').hidden = S.mode === 'practice';
+    $('over-note').hidden = S.mode !== 'daily';
+    set('over-label', S.mode === 'practice' ? 'Right answers' : 'Your score');
+    set('over-score', S.mode === 'practice' ? S.right + ' / ' + S.asked : S.score);
+    set('over-right', S.right + ' / ' + S.asked);
+    set('over-acc', acc + '%');
+    set('over-streak', S.bestStreak);
+    set('l-over-level', S.mode === 'daily' ? 'Day streak' : 'Level reached');
+
+    if (S.mode === 'flight') {
+      award('first-flight');
+      var best = loadBest(), isNew = S.score > best;
+      if (isNew) saveBest(S.score);
+      set('over-level', S.level);
+      set('btn-replay', 'Play again');
+      if (S.won) {
+        buildEndScene('win', 1, 'rocket', 'The rocket has left Earth and is heading for the Moon.');
+        set('over-title', 'You reached space!');
+        set('over-msg', 'All 7 levels done. The rocket is through the sky and into space. Next stop: the Moon!');
+        set('over-best', (isNew ? 'New best score! ' : 'Best score: ' + best + '. ') +
+          (S.bonus ? 'Includes +' + S.bonus + ' for hearts left.' : ''));
+      } else {
+        buildEndScene('crash', 0, stage, 'The ' + stage + ' has crash landed in a field.');
+        set('over-title', 'Crash landing');
+        set('over-msg', S.level >= 6 ? 'So close to space! The rocket came down, but what a flight.'
+          : S.level >= 4 ? 'You flew past the clouds before coming down. Great flying!'
+          : S.level >= 2 ? 'A bumpy landing after a good climb. Can you get higher next time?'
+          : 'Bump! Every pilot starts somewhere. Have another go!');
+        set('over-best', isNew ? 'New best score!' : 'Best score: ' + best);
+      }
+    } else if (S.mode === 'daily') {
+      var info = recordDaily(S.score, S.dailyDate);
+      award('daily1');
+      if (info.streak >= 3) award('daily3');
+      buildEndScene('cruise', alt, stage, 'The ' + stage + ' at the height it reached today.');
+      set('over-title', 'Daily challenge done');
+      set('over-msg', S.right === S.asked ? 'A perfect 20 out of 20. Outstanding!'
+        : acc >= 70 ? 'Strong flying today. Come back tomorrow for 20 new questions.'
+        : 'Good effort. Come back tomorrow for 20 new questions.');
+      set('over-best', info.best > S.score ? 'Your best today: ' + info.best : 'This is your best score today!');
+      set('over-level', days(info.streak));
+      set('btn-replay', 'Try again');
+    } else {
+      if (S.right === ROUND) award('practice-perfect');
+      buildEndScene('cruise', alt, stage, 'The balloon floating after practice.');
+      set('over-title', 'Practice done');
+      set('over-msg', S.right === S.asked ? 'A perfect round. Superb!'
+        : S.right >= S.asked * 0.7 ? 'Good work. Those facts are sticking.'
+        : 'Tricky ones today. They will come back next round.');
+      set('over-best', S.newMastered
+        ? 'You mastered ' + S.newMastered + (S.newMastered === 1 ? ' new fact!' : ' new facts!')
+        : 'Get a fact right 3 times in a row to master it.');
+      set('btn-replay', 'Practise again');
+    }
+
+    var list = $('practise'), seen = {};
+    list.innerHTML = '';
+    S.missed.slice(-6).forEach(function (t) {
+      if (seen[t]) return; seen[t] = true;
+      var li = document.createElement('li'); li.textContent = t; list.appendChild(li);
+    });
+    $('practise-card').hidden = S.missed.length === 0;
+    var nb = '<h2>' + (S.newBadges.length === 1 ? 'New badge' : 'New badges') + '</h2><ul class="badges">';
+    S.newBadges.forEach(function (id) {
+      var b = byId(BADGES, id), k = skinFor(id);
+      nb += '<li class="on">' + medal(b, true) + '<span><b>' + b.name + '</b><br>' + b.how +
+        (k ? '. You unlocked the ' + k.name + ' balloon! Choose it from the menu' : '') + '.</span></li>';
+    });
+    $('new-badges').innerHTML = nb + '</ul>';
+    $('new-badges').hidden = S.newBadges.length === 0;
+    renderMaps();
+    show('over');
+    $('btn-replay').focus({ preventScroll: true });
+  }
+
+  /* ================= Times table map ================= */
+  var MARK = { mastered: '✓', needs: '!', learning: '', untried: '' };
+  var STATUS_WORDS = { mastered: 'mastered', needs: 'needs practice', learning: 'getting there', untried: 'not tried yet' };
+
+  function renderMaps() {
+    var c = factCounts(), html = '<span class="h">×</span>', a, b;
+    for (b = FACT_MIN; b <= FACT_MAX; b++) html += '<span class="h">' + b + '</span>';
+    for (a = FACT_MIN; a <= FACT_MAX; a++) {
+      html += '<span class="h">' + a + '</span>';
+      for (b = FACT_MIN; b <= FACT_MAX; b++) {
+        var st = factStatus(factKey(a, b));
+        html += '<span class="c ' + st + '" data-a="' + a + '" data-b="' + b + '">' + MARK[st] + '</span>';
+      }
+    }
+    var card = '<h2>Your times table map</h2>' +
+      '<p class="map-summary"><b>' + c.mastered + ' of ' + ALL_FACTS.length + '</b> facts mastered' +
+      (c.needs ? ', <b>' + c.needs + '</b> to practise' : '') + '.</p>' +
+      '<div class="map">' + html + '</div>' +
+      '<ul class="legend">' +
+      '<li><span class="sw mastered">✓</span>Mastered</li><li><span class="sw learning"></span>Getting there</li>' +
+      '<li><span class="sw needs">!</span>Needs practice</li><li><span class="sw"></span>Not tried yet</li></ul>' +
+      '<p class="map-detail" aria-live="polite"></p>' +
+      '<p class="map-note">Get a fact right 3 times in a row to master it. Both game modes fill in the map. Tap a square to see the fact.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('.map-card'), function (el) { el.innerHTML = card; });
+  }
+
+  document.addEventListener('click', function (e) {
+    var cell = e.target.closest ? e.target.closest('.map .c') : null;
+    if (!cell) return;
+    var card = cell.closest('.map-card'), a = Number(cell.dataset.a), b = Number(cell.dataset.b);
+    var key = factKey(a, b), f = stats[key] || {};
+    Array.prototype.forEach.call(card.querySelectorAll('.c.sel'), function (el) { el.classList.remove('sel'); });
+    cell.classList.add('sel');
+    card.querySelector('.map-detail').textContent = a + ' × ' + b + ' = ' + (a * b) + ': ' + STATUS_WORDS[factStatus(key)] +
+      (factStatus(key) === 'untried' ? '' : ' (' + (f.r || 0) + ' right, ' + (f.w || 0) + ' wrong)');
+  });
+
+  function renderIntro() {
+    var b = loadBest(), now = new Date(), info = dailyInfo(dateStr(now));
+    $('intro-best').textContent = b ? 'Best flight score so far: ' + b : '';
+    var when = now.toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+    $('daily-line').textContent = 'Daily challenge for ' + when + ': 20 questions, the same for everyone today. ' +
+      (info.best === null ? 'You have not played it yet.' : 'Your best today: ' + info.best + '.') +
+      (info.streak ? ' Day streak: ' + days(info.streak) + '.' : '');
+    renderMaps();
+    renderRewards();
+  }
+
+  /* ================= Controls ================= */
+  $('btn-start').addEventListener('click', function () { beep([523], 0.08); newGame('flight'); });
+  $('btn-practice').addEventListener('click', function () { beep([523], 0.08); newGame('practice'); });
+  $('btn-daily').addEventListener('click', function () { beep([523], 0.08); newGame('daily'); });
+  $('btn-replay').addEventListener('click', function () { beep([523], 0.08); newGame(S ? S.mode : 'flight'); });
+  $('btn-menu').addEventListener('click', function () { S = null; closeReset(); renderIntro(); show('intro'); });
+  ansButtons.forEach(function (b) {
+    b.addEventListener('click', function () { resolve(Number(b.dataset.i)); });
+  });
+  $('btn-pause').addEventListener('click', function () { setPaused(true); $('btn-resume').focus(); });
+  $('rewards-card').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.skin') : null;
+    if (b && selectSkin(b.dataset.skin)) { beep([660, 880], 0.07); renderRewards(); var again = document.querySelector('.skin.sel'); if (again) again.focus({ preventScroll: true }); }
+  });
+  function closeReset(msg) {
+    $('reset-confirm').hidden = true;
+    $('btn-reset').hidden = false;
+    $('reset-done').textContent = msg || '';
+  }
+  $('btn-reset').addEventListener('click', function () {
+    $('reset-confirm').hidden = false;
+    $('btn-reset').hidden = true;
+    $('reset-done').textContent = '';
+    $('btn-reset-no').focus();
+  });
+  $('btn-reset-no').addEventListener('click', function () { closeReset(); $('btn-reset').focus(); });
+  $('btn-reset-yes').addEventListener('click', function () {
+    stats = {}; saveStats();
+    rewards = { badges: {}, skin: 'classic' }; saveRewards();
+    renderIntro();
+    closeReset('The map and badges have been reset.');
+    $('btn-reset').focus({ preventScroll: true });
+  });
+  $('btn-resume').addEventListener('click', function () { setPaused(false); });
+  $('btn-sound').addEventListener('click', function () {
+    soundOn = !soundOn;
+    this.textContent = soundOn ? 'Sound on' : 'Sound off';
+    this.setAttribute('aria-pressed', String(soundOn));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!S || screens.game.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key >= '1' && e.key <= '4') { e.preventDefault(); resolve(Number(e.key) - 1); }
+    else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { setPaused(S.phase === 'asking'); }
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) setPaused(true); });
+
+  renderIntro();
+
+  // Exposed for automated tests.
+  window.BalloonMaths = {
+    makeQuestion: makeQuestion, levelConfig: levelConfig, pointsFor: pointsFor,
+    multiplierFor: multiplierFor, state: function () { return S; },
+    altitudeOf: altitudeOf, stageFor: stageFor,
+    rewards: { state: function () { return rewards; }, award: award, select: selectSkin, BADGES: BADGES, SKINS: SKINS,
+               clear: function () { rewards = { badges: {}, skin: 'classic' }; saveRewards(); } },
+    daily: { questions: dailyQuestions, info: dailyInfo, record: recordDaily, dateStr: dateStr, dayBefore: dayBefore },
+    facts: { status: factStatus, record: recordFact, pick: pickPracticeFact, counts: factCounts,
+             all: ALL_FACTS, key: factKey, question: makePracticeQuestion,
+             clear: function () { stats = {}; saveStats(); } }
+  };
+})();
+</script>
+</body>
+</html>
