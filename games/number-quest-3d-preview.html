@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161a36">
+<title>Number Quest 3D Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a 3D stage on top with health bars floating over it,
+   the question and answers below, and the hero builder at the bottom. */
+:root {
+  color-scheme: dark;
+  --night: #161a36;
+  --panel: #252b57;
+  --panel-2: #323b78;
+  --edge: #0c0f24;
+  --text: #f4f6ff;
+  --muted: #b3bbec;
+  --gold: #ffd23f;
+  --hp: #3ddc84;
+  --hurt: #ff5964;
+  --xp: #4cc9f0;
+  --display: "Lilita One", "Arial Black", Impact, sans-serif;
+  --body: "Nunito", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--night); color: var(--text); font-family: var(--body); font-weight: 600; font-size: 17px; line-height: 1.45; -webkit-tap-highlight-color: transparent; }
+.app { max-width: 620px; margin: 0 auto; padding: 12px 16px 22px; display: flex; flex-direction: column; gap: 12px; }
+h1, h2 { font-family: var(--display); font-weight: 400; margin: 0; line-height: 1.05; }
+h1 { font-size: clamp(1.7rem, 7vw, 2.3rem); color: var(--gold); }
+p { margin: 0; }
+.muted { color: var(--muted); font-size: .92rem; }
+[hidden] { display: none !important; }
+.panel { background: var(--panel); border: 3px solid var(--edge); border-radius: 14px; box-shadow: 0 5px 0 var(--edge); padding: 12px 14px; }
+
+.stage { position: relative; height: clamp(240px, 46vh, 420px); border: 3px solid var(--edge); border-radius: 16px; overflow: hidden; box-shadow: 0 5px 0 var(--edge); background: linear-gradient(#5fb8ef, #cdeeff); touch-action: pan-y; }
+.stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.hud { position: absolute; left: 10px; right: 10px; top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; pointer-events: none; }
+.hud .who { font-family: var(--display); font-size: .95rem; color: #fff; text-shadow: 0 2px 0 var(--edge), 0 0 4px var(--edge); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .right { text-align: right; }
+.bar { position: relative; height: 14px; background: var(--edge); border: 2px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.bar > i { position: absolute; inset: 0; background: var(--hp); transform-origin: left; transition: transform .35s; }
+.bar.foe > i { background: var(--hurt); }
+.pop { position: absolute; z-index: 3; font-family: var(--display); font-size: 1.8rem; line-height: 1; white-space: nowrap; color: #fff; -webkit-text-stroke: 4px var(--edge); paint-order: stroke fill; pointer-events: none; animation: rise 1.1s ease-out forwards; }
+.pop.crit { color: var(--gold); font-size: 2.2rem; }
+.pop.bad { color: var(--hurt); }
+@keyframes rise { 0% { transform: translate(-50%, 10px) scale(.6); opacity: 0; } 20% { transform: translate(-50%, 0) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -50px); opacity: 0; } }
+.notice { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; background: rgba(12,15,36,.9); font-weight: 800; }
+.hint { position: absolute; right: 10px; bottom: 8px; font-size: .75rem; font-weight: 800; color: #fff; text-shadow: 0 1px 2px var(--edge); pointer-events: none; }
+
+.qpanel { text-align: center; }
+.question { font-family: var(--display); font-size: clamp(2rem, 10vw, 2.8rem); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; min-height: 1.1em; }
+.question .gap { color: var(--gold); }
+.feedback { min-height: 1.45em; font-weight: 900; }
+.feedback.good { color: var(--hp); }
+.feedback.bad { color: var(--hurt); }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 4px solid var(--xp); outline-offset: 3px; }
+.ans { font-family: var(--display); font-size: clamp(1.6rem, 7.5vw, 2.1rem); font-variant-numeric: tabular-nums; min-height: 62px; background: var(--panel-2); border: 3px solid var(--edge); border-radius: 12px; box-shadow: inset 0 -6px 0 rgba(0,0,0,.25), 0 5px 0 var(--edge); }
+.ans:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); }
+.ans:disabled { cursor: default; }
+.ans.right { background: #1f8f5a; }
+.ans.wrong { background: #b3263a; }
+.ans.dim { opacity: .4; }
+.btn { font-family: var(--display); font-size: 1.2rem; color: var(--edge); background: var(--gold); border: 3px solid var(--edge); border-radius: 12px; min-height: 48px; padding: 6px 16px; box-shadow: 0 5px 0 var(--edge); }
+
+.builder { display: grid; gap: 10px; }
+.lbl { display: block; font-weight: 900; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.bodies { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.body-btn { font-family: var(--display); font-size: 1.1rem; min-height: 44px; background: var(--night); color: var(--muted); border: 3px solid var(--edge); border-radius: 10px; }
+.body-btn[aria-checked="true"] { background: var(--xp); color: var(--edge); }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 34px; height: 34px; border-radius: 9px; border: 3px solid var(--edge); padding: 0; }
+.swatch[aria-checked="true"] { outline: 3px solid #fff; outline-offset: 2px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .pop { animation-duration: .01ms; } }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Number Quest 3D</h1>
+    <p class="muted">A preview of the 3D look. Answer to battle the slimes. Drag the scene to turn the camera.</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="view" aria-label="3D battle scene"></canvas>
+    <div class="hud">
+      <div><div class="who" id="hero-name">Hero</div><div class="bar" id="hero-bar"><i></i></div></div>
+      <div class="right"><div class="who" id="foe-name">Green Slime</div><div class="bar foe" id="foe-bar"><i></i></div></div>
+    </div>
+    <div class="hint">Drag to turn</div>
+    <div class="notice" id="notice">Loading the 3D scene...</div>
+  </div>
+
+  <div class="panel qpanel">
+    <div class="question" id="question" aria-live="polite"></div>
+    <div class="feedback" id="feedback" aria-live="assertive"></div>
+  </div>
+  <div class="answers" id="answers">
+    <button class="ans" type="button" data-i="0"></button>
+    <button class="ans" type="button" data-i="1"></button>
+    <button class="ans" type="button" data-i="2"></button>
+    <button class="ans" type="button" data-i="3"></button>
+  </div>
+  <button class="btn" id="btn-again" type="button" hidden>Try again</button>
+
+  <div class="panel builder">
+    <div class="row">
+      <div><span class="lbl" id="body-label">Hero</span>
+        <div class="bodies" id="bodies" role="radiogroup" aria-labelledby="body-label">
+          <button type="button" class="body-btn" role="radio" data-body="boy" aria-checked="true">Boy</button>
+          <button type="button" class="body-btn" role="radio" data-body="girl" aria-checked="false">Girl</button>
+        </div>
+      </div>
+      <div><span class="lbl" id="swatch-label">Outfit colour</span>
+        <div class="swatches" id="swatches" role="radiogroup" aria-labelledby="swatch-label"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+  var $ = function (id) { return document.getElementById(id); };
+  var OUTFITS = ['#e63946', '#3a86ff', '#2a9d8f', '#8338ec', '#fb8500', '#ff4d9d'];
+  var FOES = [
+    { name: 'Green Slime', color: '#5fd16a', hp: 30, dmg: 8 },
+    { name: 'Sand Slime', color: '#e8c26b', hp: 40, dmg: 10 },
+    { name: 'King Slime', color: '#ff5d73', hp: 60, dmg: 12, crown: true }
+  ];
+  var look = { body: 'boy', color: OUTFITS[1] };
+
+  /* ================= Questions (same rules as the main game) ================= */
+  function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = rnd(0, i), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function makeQuestion(avoid) {
+    var q, tries = 0;
+    do {
+      var x = rnd(2, 12), y = rnd(2, 12), div = Math.random() < 0.4;
+      q = div ? { text: (x * y) + ' ÷ ' + x + ' = ?', answer: y } : { text: x + ' × ' + y + ' = ?', answer: x * y };
+      q.full = q.text.replace('?', q.answer);
+      var pool = div ? [y + 1, y - 1, y + 2, y - 2, y + 3] : [x * (y + 1), x * (y - 1), (x + 1) * y, (x - 1) * y, x * y + 1, x * y - 1, x * y + 10];
+      var seen = {}, wrong = []; seen[q.answer] = true;
+      shuffle(pool).forEach(function (v) { if (wrong.length < 3 && v > 0 && !seen[v]) { seen[v] = true; wrong.push(v); } });
+      for (var k = 4; wrong.length < 3; k++) if (!seen[q.answer + k]) { seen[q.answer + k] = true; wrong.push(q.answer + k); }
+      q.options = shuffle(wrong.concat([q.answer]));
+      tries++;
+    } while (q.text === avoid && tries < 20);
+    return q;
+  }
+
+  /* ================= Battle state ================= */
+  var S = { heroHp: 100, heroMax: 100, foeIdx: 0, foeHp: FOES[0].hp, phase: 'loading', q: null, combo: 0, start: 0, ready: false };
+  var ans = Array.prototype.slice.call(document.querySelectorAll('.ans'));
+  var scene3d = null;   // set once the 3D library has loaded
+
+  function setBar(id, frac) { $(id).querySelector('i').style.transform = 'scaleX(' + Math.max(0, Math.min(1, frac)) + ')'; }
+  function renderBars() {
+    setBar('hero-bar', S.heroHp / S.heroMax);
+    setBar('foe-bar', S.foeHp / FOES[S.foeIdx].hp);
+    $('foe-name').textContent = FOES[S.foeIdx].name + '  ' + S.foeHp + ' / ' + FOES[S.foeIdx].hp;
+    $('hero-name').textContent = (look.body === 'girl' ? 'Heroine' : 'Hero') + '  ' + S.heroHp + ' / ' + S.heroMax;
+  }
+  function pop(text, cls, who) {
+    var p = scene3d ? scene3d.screenPos(who) : { x: who === 'hero' ? 30 : 70, y: 35 };
+    var el = document.createElement('div');
+    el.className = 'pop ' + (cls || ''); el.textContent = text;
+    el.style.left = p.x + '%'; el.style.top = p.y + '%';
+    $('stage').appendChild(el);
+    setTimeout(function () { el.remove(); }, 1200);
+  }
+
+  function nextQuestion() {
+    S.q = makeQuestion(S.q && S.q.text);
+    S.phase = 'asking'; S.start = performance.now();
+    $('question').innerHTML = S.q.text.replace('?', '<span class="gap">?</span>');
+    $('feedback').textContent = ''; $('feedback').className = 'feedback';
+    ans.forEach(function (b, i) { b.disabled = false; b.className = 'ans'; b.textContent = S.q.options[i]; });
+  }
+
+  function resolve(i) {
+    if (S.phase !== 'asking') return;
+    S.phase = 'anim';
+    var q = S.q, ci = q.options.indexOf(q.answer), right = i === ci;
+    ans.forEach(function (b, k) { b.disabled = true; b.classList.add(k === ci ? 'right' : k === i ? 'wrong' : 'dim'); });
+    if (right) {
+      S.combo++;
+      var crit = performance.now() - S.start <= 5000;
+      var dmg = Math.round(12 * (crit ? 1.5 : 1) * (S.combo >= 3 ? 1.25 : 1));
+      S.foeHp = Math.max(0, S.foeHp - dmg);
+      $('feedback').textContent = crit ? 'Critical hit!' : 'Hit!'; $('feedback').className = 'feedback good';
+      scene3d.heroAttack(function () { pop((crit ? 'CRIT -' : '-') + dmg, crit ? 'crit' : '', 'foe'); renderBars(); });
+      if (S.foeHp <= 0) {
+        setTimeout(function () {
+          $('feedback').textContent = FOES[S.foeIdx].name + ' is defeated!';
+          scene3d.foeDefeated(function () {
+            S.foeIdx = (S.foeIdx + 1) % FOES.length; S.foeHp = FOES[S.foeIdx].hp;
+            scene3d.setFoe(FOES[S.foeIdx]); renderBars(); nextQuestion();
+          });
+        }, 900);
+        return;
+      }
+    } else {
+      S.combo = 0;
+      var hurt = FOES[S.foeIdx].dmg;
+      S.heroHp = Math.max(0, S.heroHp - hurt);
+      $('question').textContent = q.full;
+      $('feedback').textContent = 'Ouch! The answer was ' + q.full; $('feedback').className = 'feedback bad';
+      scene3d.foeAttack(function () { pop('-' + hurt, 'bad', 'hero'); renderBars(); });
+      if (S.heroHp <= 0) {
+        setTimeout(function () { scene3d.heroDown(); S.phase = 'over'; $('btn-again').hidden = false; $('feedback').textContent = 'Knocked out! Try again.'; }, 1100);
+        return;
+      }
+    }
+    setTimeout(nextQuestion, right ? 1100 : 1700);
+  }
+  function restart() {
+    S.heroHp = S.heroMax; S.foeIdx = 0; S.foeHp = FOES[0].hp; S.combo = 0;
+    $('btn-again').hidden = true;
+    scene3d.reset(); scene3d.setFoe(FOES[0]); renderBars(); nextQuestion();
+  }
+
+  /* ================= Controls ================= */
+  $('swatches').innerHTML = OUTFITS.map(function (c, i) {
+    return '<button type="button" class="swatch" role="radio" aria-label="Colour ' + (i + 1) + '" data-color="' + c + '" aria-checked="' + (c === look.color) + '" style="background:' + c + '"></button>';
+  }).join('');
+  $('swatches').addEventListener('click', function (e) {
+    var b = e.target.closest('.swatch'); if (!b) return;
+    look.color = b.dataset.color;
+    Array.prototype.forEach.call(this.children, function (x) { x.setAttribute('aria-checked', String(x === b)); });
+    if (scene3d) scene3d.setHero(look);
+  });
+  $('bodies').addEventListener('click', function (e) {
+    var b = e.target.closest('.body-btn'); if (!b) return;
+    look.body = b.dataset.body;
+    Array.prototype.forEach.call(this.children, function (x) { x.setAttribute('aria-checked', String(x === b)); });
+    if (scene3d) scene3d.setHero(look);
+    renderBars();
+  });
+  ans.forEach(function (b) { b.addEventListener('click', function () { resolve(Number(b.dataset.i)); }); });
+  $('btn-again').addEventListener('click', restart);
+  document.addEventListener('keydown', function (e) { if (e.key >= '1' && e.key <= '4' && !e.repeat) resolve(Number(e.key) - 1); });
+  ans.forEach(function (b) { b.disabled = true; });
+  renderBars();
+
+  window.Preview3D = { state: function () { return S; }, look: look, scene: function () { return scene3d; } };
+
+  /* ================= 3D scene ================= */
+  function showError(msg) { $('notice').hidden = false; $('notice').textContent = msg; }
+
+  function webglOK() {
+    try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+  }
+  if (!webglOK()) { showError('This device or browser cannot show 3D graphics (WebGL is turned off or not supported).'); return; }
+
+  import(THREE_URL).then(function (THREE) { buildScene(THREE); $('notice').hidden = true; S.ready = true; nextQuestion(); })
+    .catch(function () { showError('The 3D scene needs an internet connection to load. Check your connection and reload the page.'); });
+
+  function buildScene(THREE) {
+    var canvas = $('view'), stage = $('stage');
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    var scene = new THREE.Scene();
+    // sky: a vertical gradient drawn on a small canvas
+    var sky = document.createElement('canvas'); sky.width = 2; sky.height = 256;
+    var g = sky.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#3f8fd8'); grad.addColorStop(0.6, '#9fd6f7'); grad.addColorStop(1, '#e8f7ff');
+    g.fillStyle = grad; g.fillRect(0, 0, 2, 256);
+    var skyTex = new THREE.CanvasTexture(sky); skyTex.colorSpace = THREE.SRGBColorSpace;
+    scene.background = skyTex;
+    scene.fog = new THREE.Fog('#bfe6fb', 12, 30);
+
+    var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight('#cfeaff', '#4b7a3a', 1.3));
+    var sun = new THREE.DirectionalLight('#fff4dc', 2.6);
+    sun.position.set(-4, 7, 5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -5; sun.shadow.camera.right = 5; sun.shadow.camera.top = 5; sun.shadow.camera.bottom = -5;
+    sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
+    scene.add(sun);
+
+    function mat(color, opts) { var m = new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.65 }, opts || {})); return m; }
+    function mesh(geo, material, x, y, z, parent) {
+      var m = new THREE.Mesh(geo, material); m.position.set(x || 0, y || 0, z || 0);
+      m.castShadow = true; m.receiveShadow = true; (parent || scene).add(m); return m;
+    }
+
+    /* ----- the meadow ----- */
+    var ground = mesh(new THREE.CircleGeometry(30, 64), mat('#5cae4a', { roughness: 0.95 }));
+    ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
+    var path = mesh(new THREE.PlaneGeometry(4.6, 1.5), mat('#d9c28a', { roughness: 1 }), 0, 0.005, 0.1);
+    path.rotation.x = -Math.PI / 2; path.castShadow = false;
+    var trunkMat = mat('#7a4f2a'), leafMat = mat('#3f9b48', { flatShading: true }), leafMat2 = mat('#2f7d3a', { flatShading: true }), rockMat = mat('#9aa3ad', { flatShading: true });
+    [[-4.5, -3.5, 1.2], [3.8, -4.2, 1.4], [-6.5, -1.5, 1], [6.2, -2, 1.1], [1.2, -6, 1.5], [-2.5, -7, 1.3]].forEach(function (t, i) {
+      var tree = new THREE.Group(); tree.position.set(t[0], 0, t[1]); tree.scale.setScalar(t[2]); scene.add(tree);
+      mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.8, 8), trunkMat, 0, 0.4, 0, tree);
+      mesh(new THREE.IcosahedronGeometry(0.62, 0), i % 2 ? leafMat : leafMat2, 0, 1.15, 0, tree);
+      mesh(new THREE.IcosahedronGeometry(0.45, 0), leafMat, 0.25, 1.55, 0.1, tree);
+    });
+    [[-2.6, 1.6, 0.22], [2.9, 1.3, 0.3], [3.4, -1.2, 0.18], [-3.3, -0.6, 0.26]].forEach(function (r) {
+      mesh(new THREE.DodecahedronGeometry(r[2], 0), rockMat, r[0], r[2] * 0.6, r[1]);
+    });
+    var tuftMat = mat('#79c95e', { flatShading: true });
+    for (var i = 0; i < 40; i++) {
+      var a = Math.random() * Math.PI * 2, d = 1.6 + Math.random() * 5;
+      var tuft = mesh(new THREE.ConeGeometry(0.05, 0.22, 4), tuftMat, Math.cos(a) * d, 0.1, Math.sin(a) * d * 0.7);
+      tuft.castShadow = false;
+    }
+
+    /* ----- the hero, built from rounded shapes ----- */
+    var SKIN = '#c98d5a', HAIR = '#1e1511';
+    var hero = { root: new THREE.Group(), parts: {} };
+    hero.root.position.set(-1.25, 0, 0.2);
+    hero.root.rotation.y = 0.5;
+    scene.add(hero.root);
+
+    function swordGroup(parent) {
+      var s = new THREE.Group(); parent.add(s);
+      mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 10), mat('#5b3a1e'), 0, 0, 0, s);
+      mesh(new THREE.BoxGeometry(0.2, 0.035, 0.05), mat('#ffd23f', { metalness: 0.8, roughness: 0.3 }), 0, 0.09, 0, s);
+      mesh(new THREE.BoxGeometry(0.05, 0.62, 0.014), mat('#dfe7ef', { metalness: 0.9, roughness: 0.22 }), 0, 0.41, 0, s);
+      var tip = mesh(new THREE.ConeGeometry(0.035, 0.08, 4), mat('#dfe7ef', { metalness: 0.9, roughness: 0.22 }), 0, 0.76, 0, s);
+      tip.scale.z = 0.3;
+      return s;
+    }
+
+    function buildHero(lk) {
+      // clear the old model
+      while (hero.root.children.length) hero.root.remove(hero.root.children[0]);
+      var P = hero.parts = {};
+      var body = new THREE.Group(); hero.root.add(body); P.body = body;
+      var outfit = mat(lk.color, { roughness: 0.7 }), outfitDark = mat(new THREE.Color(lk.color).multiplyScalar(0.65), { roughness: 0.7 });
+      var skin = mat(SKIN, { roughness: 0.55 }), hair = mat(HAIR, { roughness: 0.45 });
+      var pants = mat('#2d3561'), boots = mat('#5b3a1e', { roughness: 0.5 }), metal = mat('#c8d1dc', { metalness: 0.85, roughness: 0.3 });
+      var girl = lk.body === 'girl';
+
+      // legs swing from the hips
+      [-1, 1].forEach(function (side) {
+        var hip = new THREE.Group(); hip.position.set(side * 0.1, 0.74, 0); body.add(hip);
+        mesh(new THREE.CapsuleGeometry(0.075, 0.42, 6, 14), pants, 0, -0.3, 0, hip);
+        var boot = mesh(new THREE.BoxGeometry(0.15, 0.13, 0.24), boots, 0, -0.66, 0.03, hip);
+        boot.geometry.translate(0, 0, 0);
+        P[side < 0 ? 'legL' : 'legR'] = hip;
+      });
+      // torso, belt and skirt
+      var torso = mesh(new THREE.CapsuleGeometry(0.19, 0.3, 8, 20), outfit, 0, 1.0, 0, body);
+      torso.scale.set(1, 1, 0.72); P.torso = torso;
+      mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.06, 24), mat('#5b3a1e'), 0, 0.82, 0, body).scale.z = 0.74;
+      mesh(new THREE.BoxGeometry(0.07, 0.05, 0.02), mat('#ffd23f', { metalness: 0.8, roughness: 0.3 }), 0, 0.82, 0.155, body);
+      if (girl) mesh(new THREE.CylinderGeometry(0.2, 0.31, 0.3, 24, 1, true), outfitDark, 0, 0.66, 0, body).material.side = THREE.DoubleSide;
+      // shoulder armour
+      [-1, 1].forEach(function (side) {
+        var pad = mesh(new THREE.SphereGeometry(0.1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), metal, side * 0.22, 1.17, 0, body);
+        pad.scale.set(1.1, 0.8, 1);
+      });
+      // arms swing from the shoulders; the right hand holds the sword
+      [-1, 1].forEach(function (side) {
+        var sh = new THREE.Group(); sh.position.set(side * 0.27, 1.16, 0); body.add(sh);
+        mesh(new THREE.CapsuleGeometry(0.06, 0.22, 6, 12), outfit, 0, -0.14, 0, sh);
+        mesh(new THREE.CapsuleGeometry(0.05, 0.2, 6, 12), skin, 0, -0.38, 0, sh);
+        mesh(new THREE.SphereGeometry(0.06, 14, 10), skin, 0, -0.52, 0.01, sh);
+        if (side > 0) { var sw = swordGroup(sh); sw.position.set(0, -0.53, 0.02); sw.rotation.x = 0.75; P.sword = sw; }
+        P[side < 0 ? 'armL' : 'armR'] = sh;
+      });
+      // neck and head
+      mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 12), skin, 0, 1.26, 0, body);
+      var head = new THREE.Group(); head.position.set(0, 1.45, 0); body.add(head); P.head = head;
+      var skull = mesh(new THREE.SphereGeometry(0.2, 32, 24), skin, 0, 0, 0, head); skull.scale.set(0.95, 1.05, 0.98);
+      var white = mat('#ffffff', { roughness: 0.3 }), iris = mat('#3b2414', { roughness: 0.25 }), dark = mat('#111111', { roughness: 0.2 });
+      [-1, 1].forEach(function (side) {
+        var eye = mesh(new THREE.SphereGeometry(0.038, 16, 12), white, side * 0.072, 0.01, 0.168, head); eye.scale.set(1, 1.15, 0.5);
+        var ir = mesh(new THREE.SphereGeometry(0.024, 14, 10), iris, side * 0.072, 0.005, 0.186, head); ir.scale.z = 0.4;
+        mesh(new THREE.SphereGeometry(0.012, 10, 8), dark, side * 0.072, 0.005, 0.194, head);
+        var brow = mesh(new THREE.BoxGeometry(0.075, 0.016, 0.02), hair, side * 0.075, 0.075, 0.178, head); brow.rotation.z = side * -0.12;
+        var cheek = mesh(new THREE.SphereGeometry(0.03, 12, 8), mat('#e08a7a', { roughness: 0.8, transparent: true, opacity: 0.45 }), side * 0.11, -0.055, 0.155, head); cheek.scale.z = 0.3; cheek.castShadow = false;
+        mesh(new THREE.SphereGeometry(0.035, 12, 8), skin, side * 0.195, 0, 0, head).scale.set(0.5, 1, 0.8);   // ears
+      });
+      mesh(new THREE.SphereGeometry(0.022, 12, 8), skin, 0, -0.03, 0.198, head);                       // nose
+      var mouth = mesh(new THREE.TorusGeometry(0.032, 0.008, 8, 16, Math.PI), mat('#8a3a32'), 0, -0.08, 0.182, head);
+      mouth.rotation.z = Math.PI;
+      // hair
+      var cap = mesh(new THREE.SphereGeometry(0.215, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, 0.02, -0.01, head);
+      cap.rotation.x = -0.35;
+      var fringe = mesh(new THREE.SphereGeometry(0.2, 24, 10, -Math.PI * 0.35, Math.PI * 0.7, Math.PI * 0.18, Math.PI * 0.2), hair, 0, 0.045, 0.02, head);
+      fringe.scale.set(1.02, 1, 1.02);
+      if (girl) {
+        var back = mesh(new THREE.CapsuleGeometry(0.17, 0.34, 8, 18), hair, 0, -0.2, -0.08, head); back.scale.set(1.15, 1, 0.55);
+        [-1, 1].forEach(function (side) {
+          var lock = mesh(new THREE.CapsuleGeometry(0.05, 0.3, 6, 12), hair, side * 0.17, -0.18, 0.02, head); lock.rotation.z = side * 0.08;
+        });
+        var bowMat = mat(new THREE.Color(lk.color).lerp(new THREE.Color('#ffffff'), 0.35));
+        [-1, 1].forEach(function (side) {
+          var loop = mesh(new THREE.ConeGeometry(0.05, 0.1, 12), bowMat, -0.13 + side * 0.05, 0.16, 0.05, head);
+          loop.rotation.z = side * Math.PI / 2;
+        });
+      } else {
+        // a few spiky tufts on top for the boy
+        [[-0.07, 0.19, 0.06, 0.3], [0.05, 0.2, 0.04, -0.2], [0, 0.21, -0.06, 0.1]].forEach(function (t) {
+          var tf = mesh(new THREE.ConeGeometry(0.05, 0.12, 6), hair, t[0], t[1], t[2], head); tf.rotation.z = t[3];
+        });
+      }
+    }
+
+    /* ----- the slime ----- */
+    var foe = { root: new THREE.Group(), body: null, crown: null, mat: null };
+    foe.root.position.set(1.25, 0, 0.2);
+    foe.root.rotation.y = -0.6;
+    scene.add(foe.root);
+    function buildFoe(f) {
+      while (foe.root.children.length) foe.root.remove(foe.root.children[0]);
+      foe.root.scale.setScalar(f.crown ? 1.3 : 1); foe.root.visible = true;
+      foe.mat = new THREE.MeshPhysicalMaterial({ color: f.color, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.3, emissive: '#000000' });
+      var blob = new THREE.Group(); foe.root.add(blob); foe.body = blob;
+      var b = mesh(new THREE.SphereGeometry(0.5, 48, 32), foe.mat, 0, 0.42, 0, blob); b.scale.set(1, 0.84, 1);
+      var white = mat('#ffffff', { roughness: 0.2 }), dark = mat('#14142b', { roughness: 0.15 });
+      [-1, 1].forEach(function (side) {
+        var e = mesh(new THREE.SphereGeometry(0.085, 18, 14), white, side * 0.16, 0.55, 0.4, blob); e.scale.set(1, 1.2, 0.6);
+        mesh(new THREE.SphereGeometry(0.045, 14, 10), dark, side * 0.15, 0.53, 0.46, blob);
+        mesh(new THREE.SphereGeometry(0.015, 8, 6), white, side * 0.135, 0.56, 0.49, blob);
+      });
+      var smile = mesh(new THREE.TorusGeometry(0.09, 0.016, 8, 20, Math.PI), dark, 0, 0.38, 0.44, blob); smile.rotation.z = Math.PI;
+      if (f.crown) {
+        var crown = new THREE.Group(); crown.position.set(0, 0.8, 0); blob.add(crown);
+        var gold = mat('#ffd23f', { metalness: 0.9, roughness: 0.25 });
+        mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 20, 1, true), gold, 0, 0, 0, crown).material.side = THREE.DoubleSide;
+        for (var k = 0; k < 5; k++) {
+          var ang = k / 5 * Math.PI * 2;
+          mesh(new THREE.ConeGeometry(0.045, 0.12, 6), gold, Math.sin(ang) * 0.2, 0.1, Math.cos(ang) * 0.2, crown);
+        }
+        mesh(new THREE.SphereGeometry(0.035, 12, 8), mat('#d62839', { roughness: 0.1 }), 0, 0.02, 0.215, crown);
+      }
+    }
+
+    /* ----- sparkles when a monster is beaten ----- */
+    var sparks = [];
+    function burst(color) {
+      var m = new THREE.MeshBasicMaterial({ color: color });
+      for (var k = 0; k < 24; k++) {
+        var s = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), m);
+        s.position.copy(foe.root.position).add(new THREE.Vector3(0, 0.5, 0));
+        s.userData.v = new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 3 + 1, (Math.random() - 0.5) * 3);
+        s.userData.life = 1;
+        scene.add(s); sparks.push(s);
+      }
+    }
+
+    /* ----- tiny animation system ----- */
+    var tweens = [];
+    function tween(dur, update, done) { tweens.push({ t: 0, dur: dur, update: update, done: done }); }
+    function ease(p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
+    var HERO_HOME = new THREE.Vector3(-1.25, 0, 0.2), FOE_HOME = new THREE.Vector3(1.25, 0, 0.2);
+    var heroState = { down: false, flash: 0 }, foeState = { flash: 0 };
+
+    function heroAttack(onHit) {
+      tween(0.28, function (p) { hero.root.position.lerpVectors(HERO_HOME, new THREE.Vector3(0.35, 0, 0.2), ease(p)); hero.parts.legL.rotation.x = Math.sin(p * 9) * 0.6; hero.parts.legR.rotation.x = -Math.sin(p * 9) * 0.6; }, function () {
+        tween(0.22, function (p) { hero.parts.armR.rotation.x = -2.6 * Math.sin(p * Math.PI * 0.5); }, function () {
+          foeState.flash = 1; onHit();
+          tween(0.25, function (p) { hero.parts.armR.rotation.x = -2.6 + 2.6 * ease(p); var k = 1 - Math.abs(Math.sin(p * Math.PI)) * 0.35; foe.body.scale.set(1 + (1 - k) * 0.6, k, 1 + (1 - k) * 0.6); foe.root.position.x = FOE_HOME.x + Math.sin(p * Math.PI) * 0.3; }, function () {
+            foe.body.scale.set(1, 1, 1); foe.root.position.copy(FOE_HOME);
+            tween(0.32, function (p) { hero.root.position.lerpVectors(new THREE.Vector3(0.35, 0, 0.2), HERO_HOME, ease(p)); hero.parts.legL.rotation.x = -Math.sin(p * 9) * 0.6; hero.parts.legR.rotation.x = Math.sin(p * 9) * 0.6; }, function () {
+              hero.parts.legL.rotation.x = hero.parts.legR.rotation.x = 0;
+            });
+          });
+        });
+      });
+    }
+    function foeAttack(onHit) {
+      tween(0.45, function (p) {
+        foe.root.position.x = FOE_HOME.x - 1.3 * Math.sin(p * Math.PI * 0.5);
+        foe.root.position.y = Math.sin(p * Math.PI) * 0.7;
+      }, function () {
+        heroState.flash = 1; onHit();
+        tween(0.4, function (p) { hero.root.rotation.z = Math.sin(p * Math.PI) * 0.25; hero.root.position.x = HERO_HOME.x - Math.sin(p * Math.PI) * 0.25; }, function () { hero.root.rotation.z = 0; hero.root.position.copy(HERO_HOME); });
+        tween(0.45, function (p) { foe.root.position.x = FOE_HOME.x - 1.3 + 1.3 * ease(p); foe.root.position.y = Math.sin(p * Math.PI) * 0.4; }, function () { foe.root.position.copy(FOE_HOME); });
+      });
+    }
+    function foeDefeated(done) {
+      tween(0.5, function (p) { foe.root.scale.setScalar((foe.root.scale.x) * (1 - p * 0.2)); foe.root.rotation.y = -0.6 + p * 6; }, function () {
+        burst(foe.mat.color.getStyle()); foe.root.visible = false;
+        tween(0.7, function () {}, function () { foe.root.rotation.y = -0.6; done(); });
+      });
+    }
+    function heroDown() { heroState.down = true; tween(0.6, function (p) { hero.root.rotation.z = ease(p) * Math.PI / 2; hero.root.position.y = 0.12 * ease(p); }); }
+    function reset() { heroState.down = false; hero.root.rotation.z = 0; hero.root.position.copy(HERO_HOME); }
+
+    /* ----- camera, resizing and dragging ----- */
+    var orbit = { yaw: 0, target: 0, dragging: false, lastX: 0 };
+    function resize() {
+      var w = stage.clientWidth, h = stage.clientHeight;
+      renderer.setSize(w, h, false); camera.aspect = w / h;
+      camera.fov = w / h < 1.1 ? 48 : 38;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+    canvas.addEventListener('pointerdown', function (e) { orbit.dragging = true; orbit.lastX = e.clientX; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', function (e) { if (!orbit.dragging) return; orbit.target = Math.max(-0.9, Math.min(0.9, orbit.target - (e.clientX - orbit.lastX) * 0.006)); orbit.lastX = e.clientX; });
+    canvas.addEventListener('pointerup', function () { orbit.dragging = false; });
+    canvas.addEventListener('pointercancel', function () { orbit.dragging = false; });
+    resize();
+
+    var clock = new THREE.Clock(), elapsed = 0;
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function frame() {
+      var dt = Math.min(clock.getDelta(), 0.05); elapsed += dt;
+      for (var k = tweens.length - 1; k >= 0; k--) {
+        var tw = tweens[k]; tw.t += dt; var p = Math.min(1, tw.t / tw.dur);
+        tw.update(p);
+        if (p >= 1) { tweens.splice(k, 1); if (tw.done) tw.done(); }
+      }
+      // idle life: breathing, arm sway and a bouncy slime
+      if (!heroState.down && hero.parts.torso) {
+        hero.parts.body.position.y = Math.sin(elapsed * 2.2) * 0.012;
+        hero.parts.armL.rotation.x = Math.sin(elapsed * 2.2) * 0.06;
+        hero.parts.head.rotation.y = Math.sin(elapsed * 0.8) * 0.12;
+      }
+      if (foe.body && foe.root.visible && !reduced) {
+        var sq = 1 + Math.sin(elapsed * 4) * 0.04;
+        if (Math.abs(foe.body.scale.y - 1) < 0.08) foe.body.scale.set(2 - sq, sq, 2 - sq);
+      }
+      // hit flashes
+      foeState.flash = Math.max(0, foeState.flash - dt * 3);
+      if (foe.mat) foe.mat.emissive.setRGB(foeState.flash, foeState.flash, foeState.flash);
+      heroState.flash = Math.max(0, heroState.flash - dt * 3);
+      hero.root.traverse(function (o) { if (o.isMesh && o.material.emissive) o.material.emissive.setRGB(heroState.flash * 0.8, 0, 0); });
+      // sparkles
+      for (k = sparks.length - 1; k >= 0; k--) {
+        var s = sparks[k]; s.userData.life -= dt; s.userData.v.y -= 6 * dt;
+        s.position.addScaledVector(s.userData.v, dt); s.rotation.x += dt * 8; s.scale.setScalar(Math.max(0.01, s.userData.life));
+        if (s.userData.life <= 0) { scene.remove(s); sparks.splice(k, 1); }
+      }
+      // camera
+      if (!orbit.dragging) orbit.target += (Math.sin(elapsed * 0.25) * 0.12 - orbit.target) * 0.002;
+      orbit.yaw += (orbit.target - orbit.yaw) * 0.12;
+      var dist = camera.aspect < 1.1 ? 6.2 : 5.2;
+      camera.position.set(Math.sin(orbit.yaw) * dist, 1.65, Math.cos(orbit.yaw) * dist);
+      camera.lookAt(0, 0.8, 0);
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+
+    buildHero(look);
+    buildFoe(FOES[0]);
+    requestAnimationFrame(frame);
+
+    var tmp = new THREE.Vector3();
+    scene3d = {
+      setHero: buildHero, setFoe: buildFoe, heroAttack: heroAttack, foeAttack: foeAttack, foeDefeated: foeDefeated, heroDown: heroDown, reset: reset,
+      screenPos: function (who) {
+        var obj = who === 'hero' ? hero.root : foe.root;
+        tmp.copy(obj.position); tmp.y += who === 'hero' ? 1.75 : 1.1;
+        tmp.project(camera);
+        return { x: (tmp.x + 1) * 50, y: (1 - tmp.y) * 50 };
+      },
+      info: function () { var n = 0; hero.root.traverse(function (o) { if (o.isMesh) n++; }); return { heroMeshes: n, girl: look.body === 'girl', foeVisible: foe.root.visible }; }
+    };
+  }
+})();
+</script>
+</body>
+</html>
