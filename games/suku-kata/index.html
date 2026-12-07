@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jom Suku Kata!</title>
+<style>
+  :root {
+    --bg: #FFF3D1;
+    --ink: #1E2A4A;
+    --teal: #0E9F9A;
+    --teal-d: #0A7672;
+    --coral: #FF6B5E;
+    --coral-d: #D94A3E;
+    --sun: #FFC93C;
+    --sun-d: #E0A411;
+    --grape: #7A5CFA;
+    --grape-d: #5A3FD1;
+    --leaf: #3DBB5E;
+    --leaf-d: #2A9146;
+    --card: #FFFFFF;
+    --u: min(1vw, 1.25vh);            /* unit that shrinks on short or narrow screens */
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: ui-rounded, "Arial Rounded MT Bold", "Chalkboard SE", "Comic Sans MS", "Nunito", system-ui, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 12px 12px, rgba(255,201,60,.35) 3px, transparent 4px) 0 0 / 36px 36px,
+      var(--bg);
+    overflow-x: hidden;
+    touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+  }
+  #app {
+    max-width: 760px; margin: 0 auto;
+    min-height: 100vh; min-height: 100dvh;
+    padding: 10px 14px 16px;
+    display: flex; flex-direction: column;
+  }
+  .screen { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: clamp(10px, 2.4vh, 22px); }
+  .screen.on { display: flex; animation: pop .35s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+  button:focus-visible { outline: 4px solid var(--grape); outline-offset: 3px; }
+
+  .big-btn {
+    background: var(--leaf); color: #fff; font-weight: 800;
+    font-size: clamp(22px, calc(var(--u) * 5), 34px);
+    padding: .55em 1.5em; border-radius: 999px;
+    box-shadow: 0 7px 0 var(--leaf-d);
+    transition: transform .08s, box-shadow .08s;
+  }
+  .big-btn:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--leaf-d); }
+  .big-btn.alt { background: var(--grape); box-shadow: 0 7px 0 var(--grape-d); }
+  .big-btn.alt:active { box-shadow: 0 2px 0 var(--grape-d); }
+
+  /* ---------- Intro ---------- */
+  .mascot { font-size: clamp(54px, calc(var(--u) * 15), 110px); line-height: 1; animation: bob 2.2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-8px) rotate(-4deg); } }
+  h1 { margin: 0; font-size: clamp(32px, calc(var(--u) * 9), 64px); line-height: 1.05; letter-spacing: -.01em; }
+  h1 span { display: inline-block; padding: 0 .18em; border-radius: .25em; color: #fff; margin: 0 .04em; }
+  h1 span:nth-child(1) { background: var(--coral); transform: rotate(-3deg); }
+  h1 span:nth-child(2) { background: var(--teal); transform: rotate(2deg); }
+  h1 span:nth-child(3) { background: var(--grape); transform: rotate(-2deg); }
+  .tagline { margin: 0; font-size: clamp(16px, calc(var(--u) * 3.6), 22px); }
+  .how {
+    background: var(--card); border-radius: 22px; padding: 12px 16px;
+    box-shadow: 0 5px 0 rgba(30,42,74,.12);
+    width: 100%; max-width: 520px;
+  }
+  .how h2 { margin: 0 0 6px; font-size: clamp(17px, calc(var(--u) * 3.6), 22px); }
+  .how ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; text-align: left; }
+  .how li { display: flex; align-items: center; gap: 10px; font-size: clamp(15px, calc(var(--u) * 3.3), 20px); }
+  .how li b { font-size: 1.5em; width: 1.5em; text-align: center; flex: none; }
+  .best { margin: 0; font-size: clamp(14px, calc(var(--u) * 3), 18px); font-weight: 700; min-height: 1.2em; }
+  .note { margin: 0; font-size: 13px; opacity: .75; max-width: 440px; }
+
+  /* ---------- HUD ---------- */
+  #hud { display: none; align-items: center; gap: 8px; padding: 2px 0 8px; }
+  #hud.on { display: flex; }
+  .pill {
+    background: var(--card); border-radius: 999px; padding: 6px 14px; font-weight: 800;
+    font-size: clamp(16px, calc(var(--u) * 3.6), 22px); box-shadow: 0 3px 0 rgba(30,42,74,.12);
+    white-space: nowrap;
+  }
+  #dots { flex: 1; display: flex; justify-content: center; gap: 6px; }
+  #dots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(30,42,74,.15); }
+  #dots i.done { background: var(--leaf); }
+  #dots i.now { background: var(--sun); transform: scale(1.25); }
+  .icon-btn { background: var(--card); width: 46px; height: 46px; border-radius: 50%; font-size: 22px; box-shadow: 0 3px 0 rgba(30,42,74,.12); flex: none; }
+  .icon-btn:active { transform: translateY(2px); box-shadow: none; }
+
+  /* ---------- Level intro ---------- */
+  .lvl-badge { background: var(--sun); border-radius: 999px; padding: 6px 20px; font-weight: 800; font-size: clamp(18px, calc(var(--u) * 4), 26px); box-shadow: 0 4px 0 var(--sun-d); }
+  .lvl-icon { font-size: clamp(56px, calc(var(--u) * 14), 100px); line-height: 1; }
+  .lvl-title { margin: 0; font-size: clamp(26px, calc(var(--u) * 6.5), 44px); }
+  .lvl-text { margin: 0; font-size: clamp(18px, calc(var(--u) * 4.2), 26px); max-width: 480px; }
+
+  /* ---------- Play ---------- */
+  #play { justify-content: space-evenly; }
+  #prompt { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.8vh, 16px); }
+  #speaker {
+    background: var(--sun); border-radius: 50%; box-shadow: 0 7px 0 var(--sun-d);
+    width: clamp(92px, calc(var(--u) * 24), 150px); height: clamp(92px, calc(var(--u) * 24), 150px);
+    font-size: clamp(42px, calc(var(--u) * 11), 70px); line-height: 1;
+    transition: transform .08s, box-shadow .08s;
+  }
+  #speaker.small { width: 58px; height: 58px; font-size: 26px; box-shadow: 0 4px 0 var(--sun-d); }
+  #speaker:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--sun-d); }
+  #speaker.talk { animation: talk .5s ease-in-out 2; }
+  @keyframes talk { 50% { transform: scale(1.12); } }
+  #assist { font-size: clamp(30px, calc(var(--u) * 8), 52px); font-weight: 800; background: var(--card); border-radius: 16px; padding: 0 .5em; }
+  #pic-row { display: flex; align-items: center; gap: 14px; }
+  #picture { font-size: clamp(70px, calc(var(--u) * 20), 130px); line-height: 1.1; }
+  #slots { display: flex; gap: 8px; justify-content: center; }
+  .slot {
+    min-width: clamp(64px, calc(var(--u) * 17), 110px); height: clamp(60px, calc(var(--u) * 15), 96px);
+    display: grid; place-items: center; padding: 0 .2em;
+    font-size: clamp(30px, calc(var(--u) * 8.5), 54px); font-weight: 800;
+    border-radius: 16px; background: var(--card); box-shadow: 0 4px 0 rgba(30,42,74,.12);
+  }
+  .slot.empty { background: transparent; border: 4px dashed rgba(30,42,74,.35); box-shadow: none; color: rgba(30,42,74,.35); }
+  .slot.next { border-color: var(--coral); color: var(--coral); }
+  .slot.filled { background: var(--leaf); color: #fff; box-shadow: 0 4px 0 var(--leaf-d); animation: pop .25s; }
+  #ask { margin: 0; font-size: clamp(17px, calc(var(--u) * 4), 24px); font-weight: 700; }
+  #feedback { height: 1.3em; margin: 0; font-size: clamp(22px, calc(var(--u) * 5.5), 36px); font-weight: 800; }
+  #feedback.good { color: var(--leaf-d); }
+  #feedback.bad { color: var(--coral-d); }
+
+  #tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(10px, 2.2vw, 18px); width: 100%; }
+  .tile {
+    min-width: clamp(84px, calc(var(--u) * 21), 136px); height: clamp(78px, calc(var(--u) * 19), 124px);
+    padding: 0 .25em;
+    font-size: clamp(36px, calc(var(--u) * 10), 64px); font-weight: 800; color: #fff;
+    border-radius: 22px; background: var(--teal); box-shadow: 0 8px 0 var(--teal-d);
+    transition: transform .08s, box-shadow .08s, opacity .2s;
+  }
+  .tile:nth-child(4n+2) { background: var(--coral); box-shadow: 0 8px 0 var(--coral-d); }
+  .tile:nth-child(4n+3) { background: var(--grape); box-shadow: 0 8px 0 var(--grape-d); }
+  .tile:nth-child(4n+4) { background: #F08A24; box-shadow: 0 8px 0 #C46A10; }
+  .tile:active { transform: translateY(6px); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+  .tile.wrong { animation: shake .4s; }
+  .tile.off { opacity: .3; pointer-events: none; }
+  .tile.used { background: var(--leaf); box-shadow: 0 8px 0 var(--leaf-d); pointer-events: none; }
+  .tile.used.gone { visibility: hidden; }
+  .tile.hint { animation: hint .8s ease-in-out infinite; outline: 5px solid var(--sun); outline-offset: 3px; }
+  @keyframes shake { 20%,60% { transform: translateX(-9px); } 40%,80% { transform: translateX(9px); } }
+  @keyframes hint { 50% { transform: scale(1.1); } }
+
+  /* ---------- End ---------- */
+  #stars { font-size: clamp(48px, calc(var(--u) * 14), 90px); line-height: 1; letter-spacing: .05em; }
+  #stars span { display: inline-block; animation: starin .5s backwards; }
+  #stars span:nth-child(2) { animation-delay: .25s; } #stars span:nth-child(3) { animation-delay: .5s; }
+  #stars .dim { filter: grayscale(1); opacity: .3; }
+  @keyframes starin { from { transform: scale(0) rotate(-90deg); } }
+  #end-score { font-size: clamp(40px, calc(var(--u) * 11), 72px); font-weight: 800; margin: 0; }
+  #end-score small { font-size: .4em; opacity: .7; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+  .confetti { position: fixed; top: -40px; font-size: 26px; pointer-events: none; animation: fall linear forwards; z-index: 5; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+
+  @media (max-width: 420px) {
+    #app { padding-left: 10px; padding-right: 10px; }
+    #hud { gap: 5px; }
+    .pill { padding: 5px 9px; font-size: 15px; }
+    .icon-btn { width: 40px; height: 40px; font-size: 19px; }
+    #dots { gap: 4px; min-width: 0; }
+    #dots i { width: 10px; height: 10px; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    #play.on { flex-direction: row; gap: 16px; }
+    #prompt { flex: 1; } #tiles { flex: 1; }
+    .how ol { grid-template-columns: 1fr 1fr 1fr; } .how li { flex-direction: column; text-align: center; gap: 2px; }
+    .mascot { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header id="hud">
+    <div class="pill" aria-label="Markah">⭐ <span id="score">0</span></div>
+    <div id="dots" aria-hidden="true"></div>
+    <div class="pill" id="lvl-pill">Tahap 1</div>
+    <button class="icon-btn" id="sound-btn" aria-label="Bunyi">🔊</button>
+    <button class="icon-btn" id="home-btn" aria-label="Laman utama">🏠</button>
+  </header>
+
+  <!-- Intro -->
+  <section class="screen on" id="intro">
+    <div class="mascot" aria-hidden="true">🐯</div>
+    <h1><span>Jom</span><span>Suku</span><span>Kata!</span></h1>
+    <p class="tagline">Dengar, pilih dan bina perkataan.</p>
+    <div class="how">
+      <h2>Cara Bermain</h2>
+      <ol>
+        <li><b>👂</b><span>Dengar bunyi atau lihat gambar.</span></li>
+        <li><b>👆</b><span>Tekan suku kata yang betul.</span></li>
+        <li><b>⭐</b><span>Betul kali pertama dapat 10 bintang!</span></li>
+      </ol>
+    </div>
+    <button class="big-btn" id="start-btn">▶ Mula</button>
+    <p class="best" id="best-intro"></p>
+    <p class="note" id="voice-note"></p>
+  </section>
+
+  <!-- Level intro -->
+  <section class="screen" id="level">
+    <div class="lvl-badge" id="lvl-badge">Tahap 1</div>
+    <div class="lvl-icon" id="lvl-icon">👂</div>
+    <h2 class="lvl-title" id="lvl-title"></h2>
+    <p class="lvl-text" id="lvl-text"></p>
+    <button class="big-btn" id="go-btn">Jom! ▶</button>
+  </section>
+
+  <!-- Play -->
+  <section class="screen" id="play">
+    <div id="prompt">
+      <div id="pic-row">
+        <div id="picture" aria-hidden="true"></div>
+        <button id="speaker" aria-label="Dengar semula">🔊</button>
+      </div>
+      <div id="assist" hidden></div>
+      <div id="slots"></div>
+      <p id="ask"></p>
+    </div>
+    <p id="feedback" role="status" aria-live="polite"></p>
+    <div id="tiles"></div>
+  </section>
+
+  <!-- End -->
+  <section class="screen" id="end">
+    <div id="stars"></div>
+    <h2 class="lvl-title" id="end-title"></h2>
+    <p id="end-score"></p>
+    <p class="best" id="best-end"></p>
+    <div class="row">
+      <button class="big-btn" id="replay-btn">🔁 Main Lagi</button>
+      <button class="big-btn alt" id="end-home-btn">🏠 Utama</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Data ================= */
+  var CONS = ['b','c','d','g','j','k','l','m','n','p','r','s','t'];
+  var VOWELS = ['a','i','u','o'];           // 'e' is left out of listening rounds: it has two sounds in Malay
+  var WORDS2 = [
+    ['bo','la','⚽'], ['bu','ku','📖'], ['ba','ju','👕'], ['ka','ki','🦶'], ['ma','ta','👁️'],
+    ['gi','gi','🦷'], ['ro','ti','🍞'], ['su','su','🥛'], ['na','si','🍚'], ['to','pi','🧢'],
+    ['ku','da','🐴'], ['ru','sa','🦌'], ['la','bu','🎃'], ['lo','ri','🚚'], ['ko','pi','☕'],
+    ['su','du','🥄'], ['da','du','🎲'], ['ma','du','🍯'], ['ce','ri','🍒'], ['bu','mi','🌍'],
+    ['ha','ti','❤️'], ['pa','di','🌾'], ['ra','ja','🤴'], ['ba','yi','👶'], ['fe','ri','⛴️'],
+    ['ti','ga','3️⃣'], ['li','ma','5️⃣']
+  ];
+  var WORDS3 = [
+    ['ke','re','ta','🚗'], ['ke','la','pa','🥥'], ['ka','me','ra','📷'], ['to','ma','to','🍅'],
+    ['ba','te','ri','🔋'], ['me','na','ra','🗼'], ['bu','a','ya','🐊'], ['ke','ru','si','🪑']
+  ];
+  var ROUNDS_PER_LEVEL = 4;
+  var LEVELS = [
+    { type: 'listen',  choices: 3, icon: '👂', title: 'Dengar dan Pilih',
+      text: 'Dengar bunyi. Tekan suku kata yang betul.', ask: 'Tekan suku kata yang kamu dengar.' },
+    { type: 'listen2', choices: 4, icon: '🦻', title: 'Dengar Baik-Baik',
+      text: 'Bunyinya hampir sama. Dengar baik-baik!', ask: 'Yang mana satu?' },
+    { type: 'missing', choices: 3, icon: '🧩', title: 'Suku Kata Hilang',
+      text: 'Lihat gambar. Cari suku kata yang hilang.', ask: 'Cari suku kata yang hilang.' },
+    { type: 'build2',  choices: 4, icon: '🧱', title: 'Bina Perkataan',
+      text: 'Lihat gambar. Susun dua suku kata ikut urutan.', ask: 'Susun suku kata ikut urutan.' },
+    { type: 'build3',  choices: 5, icon: '🏆', title: 'Cabaran Hebat',
+      text: 'Perkataan panjang! Susun tiga suku kata.', ask: 'Susun tiga suku kata.' }
+  ];
+  var POINTS = [10, 5, 2];                  // by number of mistakes in the round: 0, 1, 2+
+  var MAX_SCORE = LEVELS.length * ROUNDS_PER_LEVEL * POINTS[0];
+  var PRAISE = ['Bagus!', 'Hebat!', 'Pandai!', 'Syabas!', 'Betul!'];
+  var BEST_KEY = 'jomSukuKata.best';
+
+  /* ================= Helpers ================= */
+  function $(id) { return document.getElementById(id); }
+  function rand(n) { return Math.floor(Math.random() * n); }
+  function pick(a) { return a[rand(a.length)]; }
+  function shuffle(a) {
+    a = a.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = rand(i + 1); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function pointsFor(mistakes) { return POINTS[Math.min(mistakes, POINTS.length - 1)]; }
+  function starsFor(score) { return score >= MAX_SCORE * 0.85 ? 3 : score >= MAX_SCORE * 0.6 ? 2 : 1; }
+  function randomSyllable() { return pick(CONS) + pick(VOWELS); }
+  function distractors(n, exclude) {
+    var out = [];
+    while (out.length < n) {
+      var s = randomSyllable();
+      if (exclude.indexOf(s) < 0 && out.indexOf(s) < 0) out.push(s);
+    }
+    return out;
+  }
+  function getBest() { try { return parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; } }
+  function setBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} }
+
+  /* ================= Round builder (pure logic) ================= */
+  // Every round has: need (syllables to tap, in order), tiles (shuffled options),
+  // say (text to pronounce), plus display fields.
+  function buildRound(level, deck) {
+    var L = LEVELS[level], r = { type: L.type, ask: L.ask, pic: '', slots: null };
+    if (L.type === 'listen') {
+      // three options with different consonants AND different vowels
+      var cs = shuffle(CONS).slice(0, 3), vs = shuffle(VOWELS).slice(0, 3);
+      var opts = cs.map(function (c, i) { return c + vs[i]; });
+      r.need = [opts[0]]; r.tiles = shuffle(opts); r.say = opts[0];
+    } else if (L.type === 'listen2') {
+      // same consonant, all four vowels: ba bi bu bo
+      var c = deck.cons.pop();
+      var o = VOWELS.map(function (v) { return c + v; });
+      var target = pick(o);
+      r.need = [target]; r.tiles = shuffle(o); r.say = target;
+    } else {
+      var w = (L.type === 'build3' ? deck.w3 : deck.w2).pop();
+      var syl = w.slice(0, -1);
+      r.pic = w[w.length - 1]; r.word = syl.join(''); r.say = r.word;
+      if (L.type === 'missing') {
+        var gap = rand(syl.length);
+        r.need = [syl[gap]];
+        r.slots = syl.map(function (s, i) { return i === gap ? null : s; });
+        r.tiles = shuffle([syl[gap]].concat(distractors(L.choices - 1, syl)));
+      } else {
+        r.need = syl.slice();
+        r.slots = syl.map(function () { return null; });
+        r.tiles = shuffle(syl.concat(distractors(L.choices - syl.length, syl)));
+      }
+    }
+    return r;
+  }
+  function newDeck() {
+    return { cons: shuffle(CONS), w2: shuffle(WORDS2), w3: shuffle(WORDS3) };
+  }
+
+  /* ================= Sound ================= */
+  var soundOn = true, actx = null, malayVoice = null;
+  var synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
+
+  function findVoice() {
+    if (!synth) return;
+    var vs = synth.getVoices() || [], ms = null, id = null;
+    for (var i = 0; i < vs.length; i++) {
+      var l = (vs[i].lang || '').toLowerCase().replace('_', '-');
+      if (!ms && l.indexOf('ms') === 0) ms = vs[i];
+      if (!id && l.indexOf('id') === 0) id = vs[i];   // Indonesian is a close fallback for syllable sounds
+    }
+    malayVoice = ms || id || null;
+    updateVoiceNote();
+  }
+  if (synth) {
+    findVoice();
+    if (synth.addEventListener) synth.addEventListener('voiceschanged', findVoice);
+    else synth.onvoiceschanged = findVoice;
+  }
+  // When there is no Malay voice (or sound is off) the game shows the target on screen instead.
+  function needAssist() { return !soundOn || !malayVoice; }
+
+  function speak(text, slow) {
+    if (!soundOn || !synth) return;
+    try {
+      synth.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = malayVoice ? malayVoice.lang : 'ms-MY';
+      if (malayVoice) u.voice = malayVoice;
+      u.rate = slow ? 0.7 : 0.85; u.pitch = 1.1;
+      synth.speak(u);
+    } catch (e) {}
+  }
+  function tone(freqs, dur, type) {
+    if (!soundOn) return;
+    try {
+      if (!actx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = new AC(); }
+      if (actx.state === 'suspended') actx.resume();
+      var t = actx.currentTime;
+      freqs.forEach(function (f, i) {
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = type || 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + i * dur);
+        g.gain.exponentialRampToValueAtTime(0.25, t + i * dur + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + (i + 1) * dur);
+        o.connect(g); g.connect(actx.destination);
+        o.start(t + i * dur); o.stop(t + (i + 1) * dur + 0.02);
+      });
+    } catch (e) {}
+  }
+  var sfx = {
+    good: function () { tone([660, 880], 0.13); },
+    bad:  function () { tone([220, 180], 0.16, 'triangle'); },
+    step: function () { tone([520], 0.1); },
+    win:  function () { tone([523, 659, 784, 1047], 0.16); }
+  };
+
+  /* ================= State ================= */
+  var S = { level: 0, round: 0, score: 0, mistakes: 0, pos: 0, locked: true, cur: null, deck: null, screen: 'intro' };
+  var timers = [];
+  function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+  /* ================= Rendering ================= */
+  function show(name) {
+    S.screen = name;
+    ['intro', 'level', 'play', 'end'].forEach(function (id) { $(id).classList.toggle('on', id === name); });
+    $('hud').classList.toggle('on', name === 'level' || name === 'play');
+  }
+  function renderHud() {
+    $('score').textContent = S.score;
+    $('lvl-pill').textContent = 'Tahap ' + (S.level + 1);
+    var h = '';
+    for (var i = 0; i < ROUNDS_PER_LEVEL; i++) h += '<i class="' + (i < S.round ? 'done' : i === S.round ? 'now' : '') + '"></i>';
+    $('dots').innerHTML = h;
+  }
+  function updateVoiceNote() {
+    var n = $('voice-note');
+    if (!n) return;
+    n.textContent = malayVoice ? '' :
+      'Untuk ibu bapa: peranti ini tiada suara Bahasa Melayu, jadi suku kata turut ditunjukkan di skrin.';
+    if (S && S.screen === 'play') renderAssist();   // S is not set yet on the very first voice lookup
+  }
+  function renderAssist() {
+    var a = $('assist'), listen = S.cur && (S.cur.type === 'listen' || S.cur.type === 'listen2');
+    if (listen && needAssist()) { a.hidden = false; a.textContent = S.cur.say; }
+    else a.hidden = true;
+  }
+  function renderSlots() {
+    var c = S.cur, el = $('slots');
+    if (!c.slots) { el.innerHTML = ''; return; }
+    var firstEmpty = c.slots.indexOf(null);
+    el.innerHTML = c.slots.map(function (s, i) {
+      if (s === null) return '<div class="slot empty' + (i === firstEmpty ? ' next' : '') + '">?</div>';
+      return '<div class="slot' + (c.filled && c.filled[i] ? ' filled' : '') + '">' + s + '</div>';
+    }).join('');
+  }
+  function renderRound() {
+    var c = S.cur, listen = !c.slots;
+    $('picture').textContent = c.pic;
+    $('picture').style.display = listen ? 'none' : '';
+    $('speaker').classList.toggle('small', !listen);
+    $('ask').textContent = c.ask;
+    $('feedback').textContent = ''; $('feedback').className = '';
+    renderSlots(); renderAssist();
+    var box = $('tiles'); box.innerHTML = '';
+    c.tiles.forEach(function (syl) {
+      var b = document.createElement('button');
+      b.className = 'tile'; b.textContent = syl; b.dataset.syl = syl;
+      b.addEventListener('click', function () { onTile(b); });
+      box.appendChild(b);
+    });
+    renderHud();
+  }
+
+  /* ================= Flow ================= */
+  function startGame() {
+    clearTimers();
+    S.level = 0; S.round = 0; S.score = 0; S.deck = newDeck();
+    showLevelIntro();
+  }
+  function showLevelIntro() {
+    var L = LEVELS[S.level];
+    S.locked = true; S.round = 0;
+    $('lvl-badge').textContent = 'Tahap ' + (S.level + 1) + ' / ' + LEVELS.length;
+    $('lvl-icon').textContent = L.icon;
+    $('lvl-title').textContent = L.title;
+    $('lvl-text').textContent = L.text;
+    renderHud(); show('level');
+    speak(L.title + '. ' + L.text);
+  }
+  function startRound() {
+    S.cur = buildRound(S.level, S.deck);
+    S.cur.filled = {};
+    S.mistakes = 0; S.pos = 0;
+    renderRound(); show('play');
+    S.locked = false;
+    later(sayPrompt, 350);
+  }
+  function sayPrompt() {
+    if (!S.cur) return;
+    speak(S.cur.say, true);
+    var sp = $('speaker'); sp.classList.remove('talk'); void sp.offsetWidth; sp.classList.add('talk');
+  }
+  function onTile(btn) {
+    if (S.locked || S.screen !== 'play') return;
+    if (btn.classList.contains('off') || btn.classList.contains('used')) return;
+    var c = S.cur, syl = btn.dataset.syl, fb = $('feedback');
+    clearHint();
+    if (syl === c.need[S.pos]) {
+      btn.classList.add('used');
+      if (c.slots) {
+        var i = c.slots.indexOf(null);
+        c.slots[i] = syl; c.filled[i] = true;
+        btn.classList.add('gone');
+        renderSlots();
+      }
+      S.pos++;
+      if (S.pos >= c.need.length) return roundDone();
+      sfx.step();
+      fb.textContent = ''; fb.className = '';
+    } else {
+      S.mistakes++;
+      sfx.bad();
+      btn.classList.remove('wrong'); void btn.offsetWidth; btn.classList.add('wrong');
+      // A tile that is never needed again is switched off; one needed later stays available.
+      if (c.need.slice(S.pos).indexOf(syl) < 0) btn.classList.add('off');
+      fb.textContent = 'Cuba lagi!'; fb.className = 'bad';
+      if (S.mistakes >= 2) showHint();
+    }
+  }
+  function showHint() {
+    var want = S.cur.need[S.pos], ts = $('tiles').children;
+    for (var i = 0; i < ts.length; i++) {
+      if (ts[i].dataset.syl === want && !ts[i].classList.contains('used')) { ts[i].classList.add('hint'); return; }
+    }
+  }
+  function clearHint() {
+    var h = $('tiles').querySelector('.hint'); if (h) h.classList.remove('hint');
+  }
+  function roundDone() {
+    S.locked = true;
+    var gained = pointsFor(S.mistakes);
+    S.score += gained;
+    $('score').textContent = S.score;
+    var fb = $('feedback');
+    fb.textContent = pick(PRAISE) + ' +' + gained + ' ⭐'; fb.className = 'good';
+    sfx.good();
+    later(function () { speak(S.cur.say); }, 300);
+    later(nextStep, 1500);
+  }
+  function nextStep() {
+    S.round++;
+    if (S.round < ROUNDS_PER_LEVEL) return startRound();
+    S.level++;
+    if (S.level < LEVELS.length) return showLevelIntro();
+    endGame();
+  }
+  function endGame() {
+    S.locked = true; S.cur = null;
+    var n = starsFor(S.score), best = getBest(), isBest = S.score > best;
+    if (isBest) setBest(S.score);
+    $('stars').innerHTML = [0, 1, 2].map(function (i) { return '<span class="' + (i < n ? '' : 'dim') + '">⭐</span>'; }).join('');
+    $('end-title').textContent = n === 3 ? 'Hebat sekali!' : n === 2 ? 'Bagus!' : 'Teruskan berlatih!';
+    $('end-score').innerHTML = S.score + ' <small>/ ' + MAX_SCORE + '</small>';
+    $('best-end').textContent = isBest ? '🎉 Markah terbaik baharu!' : 'Markah terbaik: ' + Math.max(best, S.score);
+    show('end');
+    sfx.win(); confetti();
+    later(function () { speak($('end-title').textContent + ' Kamu dapat ' + S.score + ' bintang.'); }, 700);
+  }
+  function goHome() {
+    clearTimers(); if (synth) try { synth.cancel(); } catch (e) {}
+    S.locked = true; S.cur = null;
+    var b = getBest();
+    $('best-intro').textContent = b ? '🏅 Markah terbaik: ' + b : '';
+    show('intro');
+  }
+  function confetti() {
+    var bits = ['⭐', '🎉', '🌟', '🎈'];
+    for (var i = 0; i < 18; i++) {
+      var s = document.createElement('span');
+      s.className = 'confetti'; s.textContent = pick(bits);
+      s.style.left = rand(96) + 'vw';
+      s.style.animationDuration = (1.8 + Math.random() * 1.6) + 's';
+      s.style.animationDelay = (Math.random() * 0.8) + 's';
+      document.body.appendChild(s);
+      (function (el) { setTimeout(function () { el.remove(); }, 4500); })(s);
+    }
+  }
+
+  /* ================= Wiring ================= */
+  $('start-btn').addEventListener('click', startGame);
+  $('replay-btn').addEventListener('click', startGame);
+  $('go-btn').addEventListener('click', function () { if (S.screen === 'level') startRound(); });
+  $('speaker').addEventListener('click', sayPrompt);
+  $('home-btn').addEventListener('click', goHome);
+  $('end-home-btn').addEventListener('click', goHome);
+  $('sound-btn').addEventListener('click', function () {
+    soundOn = !soundOn;
+    this.textContent = soundOn ? '🔊' : '🔇';
+    if (!soundOn && synth) try { synth.cancel(); } catch (e) {}
+    if (S.screen === 'play') renderAssist();
+  });
+  goHome();
+
+  // Exposed for automated tests only.
+  window.__sukuKata = {
+    S: S, LEVELS: LEVELS, WORDS2: WORDS2, WORDS3: WORDS3, MAX_SCORE: MAX_SCORE, ROUNDS_PER_LEVEL: ROUNDS_PER_LEVEL,
+    buildRound: buildRound, newDeck: newDeck, pointsFor: pointsFor, starsFor: starsFor,
+    needAssist: needAssist, setVoice: function (v) { malayVoice = v; updateVoiceNote(); }
+  };
+})();
+</script>
+</body>
+</html>
