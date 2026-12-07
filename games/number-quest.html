@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161a36">
+<title>Number Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one narrow column of chunky block panels. Map, battle, camp and
+   end screens swap in place. The battle arena is a framed pixel diorama. */
+:root {
+  color-scheme: dark;
+  --night: #161a36;
+  --panel: #252b57;
+  --panel-2: #323b78;
+  --edge: #0c0f24;
+  --text: #f4f6ff;
+  --muted: #b3bbec;
+  --gold: #ffd23f;
+  --hp: #3ddc84;
+  --hurt: #ff5964;
+  --xp: #4cc9f0;
+  --display: "Lilita One", "Arial Black", Impact, sans-serif;
+  --body: "Nunito", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background-color: var(--night);
+  background-image:
+    linear-gradient(rgba(255,255,255,.035) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255,255,255,.035) 2px, transparent 2px);
+  background-size: 34px 34px;
+  color: var(--text);
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+.app { max-width: 580px; min-height: 100%; margin: 0 auto; padding: 14px 16px 22px; }
+.screen { display: flex; flex-direction: column; gap: 12px; }
+[hidden] { display: none !important; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; line-height: 1.05; letter-spacing: .01em; text-wrap: balance; }
+h1 { font-size: clamp(2.5rem, 12vw, 3.7rem); color: var(--gold); text-shadow: 0 4px 0 var(--edge); -webkit-text-stroke: 5px var(--edge); paint-order: stroke fill; }
+h2 { font-size: 1.45rem; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.center { text-align: center; }
+
+.panel {
+  background: var(--panel);
+  border: 3px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.08), 0 5px 0 var(--edge);
+  padding: 14px 16px;
+}
+
+/* ---------- buttons ---------- */
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible { outline: 4px solid var(--xp); outline-offset: 3px; }
+.btn {
+  font-family: var(--display);
+  font-size: 1.45rem;
+  letter-spacing: .02em;
+  color: var(--edge);
+  background: var(--gold);
+  border: 3px solid var(--edge);
+  border-radius: 12px;
+  padding: 10px 18px;
+  min-height: 56px;
+  box-shadow: inset 0 -5px 0 rgba(0,0,0,.18), inset 0 3px 0 rgba(255,255,255,.45), 0 5px 0 var(--edge);
+  transition: transform .07s, box-shadow .07s;
+}
+.btn:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 -5px 0 rgba(0,0,0,.18), 0 1px 0 var(--edge); }
+.btn:disabled { cursor: default; filter: grayscale(.85) brightness(.75); }
+.btn.alt { background: var(--panel-2); color: var(--text); font-size: 1.15rem; }
+.btn.green { background: var(--hp); }
+.btn.small { font-size: 1rem; min-height: 42px; padding: 6px 12px; }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; min-width: 0; }
+
+/* ---------- intro ---------- */
+.title-block { display: flex; align-items: center; gap: 14px; }
+.title-block .avatar { width: 60px; flex: none; position: relative; }
+.sub { font-family: var(--display); font-size: 1.15rem; color: var(--xp); }
+.builder { display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: center; margin-top: 10px; }
+.stage {
+  background: linear-gradient(#7fd3ff, #d6f4ff 78%, #5bbf4a 78%, #5bbf4a);
+  border: 3px solid var(--edge); border-radius: 12px; padding: 12px 20px 8px;
+}
+.avatar { position: relative; }
+.avatar > svg { display: block; width: 100%; }
+.avatar .sword { position: absolute; width: 24%; right: -14%; bottom: 30%; transform: rotate(24deg); transform-origin: 50% 85%; }
+.avatar .sword svg { display: block; width: 100%; }
+label, .lbl { display: block; font-weight: 900; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+input[type="text"] {
+  width: 100%; background: var(--night); border: 3px solid var(--edge); border-radius: 10px;
+  padding: 8px 10px; font-weight: 800; font-size: 1.1rem; margin-bottom: 10px;
+}
+.bodies { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.body-btn {
+  font-family: var(--display); font-size: 1.15rem; min-height: 44px;
+  background: var(--night); color: var(--muted); border: 3px solid var(--edge); border-radius: 10px;
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,.3);
+}
+.body-btn[aria-checked="true"] { background: var(--xp); color: var(--edge); }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 38px; height: 38px; border-radius: 9px; border: 3px solid var(--edge); box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); padding: 0; }
+.swatch[aria-checked="true"] { outline: 3px solid #fff; outline-offset: 2px; }
+.rules { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.rules li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+.rules .n {
+  font-family: var(--display); width: 30px; height: 30px; border-radius: 8px;
+  display: grid; place-items: center; background: var(--gold); color: var(--edge); border: 2px solid var(--edge);
+}
+.rules b { color: var(--gold); }
+
+/* ---------- hero stats bar ---------- */
+.stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; }
+.stats .who { font-family: var(--display); font-size: 1.25rem; }
+.stats .lv { font-family: var(--display); background: var(--xp); color: var(--edge); border: 2px solid var(--edge); border-radius: 8px; padding: 1px 8px; justify-self: end; }
+.bar { position: relative; height: 18px; background: var(--edge); border: 2px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.bar > i { position: absolute; inset: 0; background: var(--hp); transform-origin: left; transition: transform .35s; box-shadow: inset 0 -5px 0 rgba(0,0,0,.2); }
+.bar.xpbar { height: 10px; }
+.bar.xpbar > i { background: var(--xp); }
+.bar.low > i { background: var(--hurt); }
+.bar > span { position: absolute; inset: 0; display: grid; place-items: center; font-size: .72rem; font-weight: 900; line-height: 1; text-shadow: 0 1px 0 var(--edge); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
+.chip { background: var(--night); border: 2px solid var(--edge); border-radius: 8px; padding: 2px 8px; font-size: .85rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip b { color: var(--gold); }
+
+/* ---------- map ---------- */
+.world { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.world span {
+  border: 2px solid var(--edge); border-radius: 8px; padding: 4px 2px; text-align: center;
+  font-size: .7rem; font-weight: 900; line-height: 1.15; background: var(--night); color: var(--muted);
+}
+.world span.done { background: #2b6b4a; color: #d8ffe8; }
+.world span.here { background: var(--gold); color: var(--edge); }
+.zone-card { padding: 0; overflow: hidden; }
+.zone-head { padding: 12px 16px 6px; }
+.zone-head .num { font-weight: 900; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.path {
+  position: relative; height: 168px; margin-top: 4px;
+  background: linear-gradient(var(--sky1, #7fd3ff), var(--sky2, #d6f4ff) 62%, var(--ground, #5bbf4a) 62%);
+  border-top: 3px solid var(--edge);
+}
+.path::before {
+  content: ""; position: absolute; left: 12%; right: 12%; bottom: 30px; height: 10px;
+  background: repeating-linear-gradient(90deg, #f6e7b0 0 14px, transparent 14px 22px);
+  border-radius: 4px; opacity: .85;
+}
+.node { position: absolute; bottom: 14px; width: 25%; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.node .pad {
+  width: 52px; height: 52px; border-radius: 10px; border: 3px solid var(--edge);
+  background: rgba(12,15,36,.55); display: grid; place-items: center; padding: 5px;
+}
+.node.boss .pad { width: 62px; height: 62px; }
+.node .pad svg { width: 100%; height: 100%; display: block; }
+.node.done .pad { opacity: .5; }
+.node.next .pad { background: rgba(255,210,63,.35); box-shadow: 0 0 0 3px var(--gold); animation: glow 1.2s ease-in-out infinite alternate; }
+@keyframes glow { to { box-shadow: 0 0 0 6px rgba(255,210,63,.4); } }
+.node .tag { font-size: .66rem; font-weight: 900; background: var(--edge); border-radius: 5px; padding: 0 5px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.walker { position: absolute; bottom: 78px; width: 32px; margin-left: -16px; transition: left .7s ease-in-out; }
+.walker .avatar > svg { animation: bob 1.4s ease-in-out infinite; }
+.map-msg { min-height: 1.4em; font-weight: 800; color: var(--gold); text-align: center; }
+
+/* ---------- battle ---------- */
+.hud { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.hud .who { font-family: var(--display); font-size: 1.1rem; }
+.hud .right { display: flex; gap: 6px; justify-self: end; }
+.arena {
+  position: relative; height: clamp(190px, 33vh, 270px);
+  border: 3px solid var(--edge); border-radius: 14px; overflow: hidden;
+  background: linear-gradient(var(--sky1, #7fd3ff), var(--sky2, #d6f4ff));
+  box-shadow: 0 5px 0 var(--edge);
+}
+.arena::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 24%;
+  background:
+    linear-gradient(rgba(0,0,0,.14) 3px, transparent 3px) 0 0 / 100% 100%,
+    repeating-linear-gradient(90deg, rgba(0,0,0,.1) 0 2px, transparent 2px 30px),
+    var(--ground, #5bbf4a);
+  border-top: 3px solid var(--edge);
+}
+.arena.shake { animation: shake .4s; }
+@keyframes shake { 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-4px, 1px); } 80% { transform: translate(3px, 0); } }
+.fighter { position: absolute; bottom: 17%; z-index: 1; }
+.fighter.hero { left: 10%; width: 15%; max-width: 72px; }
+.fighter.foe { right: 7%; width: 30%; max-width: 132px; }
+.fighter.foe.boss { width: 38%; max-width: 172px; }
+.fighter .avatar > svg, .fighter .body > svg { animation: bob 1.8s ease-in-out infinite; }
+.fighter .body { position: relative; }
+.fighter .body > svg { display: block; width: 100%; }
+.crown { position: absolute; left: 30%; width: 40%; top: -22%; }
+.crown svg { display: block; width: 100%; }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+.fighter.hero.attack { animation: lunge-r .5s ease-out; }
+.fighter.hero.attack .sword { animation: swing .5s ease-out; }
+.fighter.foe.attack { animation: lunge-l .55s ease-out; }
+.fighter.hurt .avatar, .fighter.hurt .body { animation: hurt .5s; }
+.fighter.foe.gone { animation: poof .9s forwards; }
+.fighter.hero.down .avatar { transform: rotate(-90deg) translateX(-20%); transition: transform .5s; }
+@keyframes lunge-r { 45% { transform: translateX(150%); } }
+@keyframes lunge-l { 45% { transform: translateX(-110%); } }
+@keyframes swing { 0% { transform: rotate(24deg); } 45% { transform: rotate(120deg); } 100% { transform: rotate(24deg); } }
+@keyframes hurt { 15%, 55% { transform: translateX(-6px); filter: brightness(2.2) saturate(.3); } 35%, 75% { transform: translateX(6px); } }
+@keyframes poof { 30% { transform: scale(1.15); filter: brightness(3); } 100% { transform: scale(.1) rotate(25deg); opacity: 0; } }
+.foe-label { text-align: center; margin-bottom: 6px; }
+.foe-label .nm { font-family: var(--display); font-size: .95rem; color: #fff; text-shadow: 0 2px 0 var(--edge), 0 0 4px var(--edge); white-space: nowrap; }
+.foe-label .bar { height: 12px; }
+.foe-label .bar > i { background: var(--hurt); }
+.pop {
+  position: absolute; z-index: 3; font-family: var(--display); font-size: 1.7rem; line-height: 1; white-space: nowrap;
+  color: #fff; -webkit-text-stroke: 4px var(--edge); paint-order: stroke fill; text-shadow: 0 3px 0 var(--edge);
+  pointer-events: none; animation: rise 1.1s ease-out forwards;
+}
+.pop.crit { color: var(--gold); font-size: 2.1rem; }
+.pop.bad { color: var(--hurt); }
+.pop.heal { color: var(--hp); }
+@keyframes rise { 0% { transform: translate(-50%, 10px) scale(.6); opacity: 0; } 20% { transform: translate(-50%, 0) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -46px) scale(1); opacity: 0; } }
+.banner {
+  position: absolute; z-index: 4; left: 50%; top: 14px; transform: translateX(-50%);
+  font-family: var(--display); font-size: 1.15rem; white-space: nowrap;
+  background: var(--edge); color: var(--gold); border-radius: 10px; padding: 4px 12px;
+}
+.pause-cover {
+  position: absolute; inset: 0; z-index: 5; background: rgba(12,15,36,.92);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+}
+.qpanel { text-align: center; padding: 10px 14px; }
+.question { font-family: var(--display); font-size: clamp(2rem, 10vw, 3rem); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; min-height: 1.1em; }
+.question .gap { color: var(--gold); }
+.feedback { min-height: 1.45em; font-weight: 900; }
+.feedback.good { color: var(--hp); }
+.feedback.bad { color: var(--hurt); }
+.timer { margin-top: 6px; display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: .8rem; font-weight: 900; }
+.timer .bar { height: 14px; }
+.timer .bar > i { background: var(--gold); }
+.timer.crit .bar > i { background: var(--xp); }
+.timer.low .bar > i { background: var(--hurt); }
+.timer .secs { font-variant-numeric: tabular-nums; min-width: 2.4em; text-align: right; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ans {
+  position: relative; font-family: var(--display); font-size: clamp(1.7rem, 8vw, 2.3rem); font-variant-numeric: tabular-nums;
+  min-height: 70px; color: var(--text); background: var(--panel-2);
+  border: 3px solid var(--edge); border-radius: 12px;
+  box-shadow: inset 0 -6px 0 rgba(0,0,0,.25), inset 0 3px 0 rgba(255,255,255,.12), 0 5px 0 var(--edge);
+  transition: transform .07s, box-shadow .07s, background .15s;
+}
+.ans .key { position: absolute; left: 9px; top: 5px; font-family: var(--body); font-size: .72rem; font-weight: 900; color: var(--muted); }
+@media (hover: hover) { .ans:not(:disabled):hover { background: #414c96; } }
+.ans:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); }
+.ans:disabled { cursor: default; }
+.ans.right { background: #1f8f5a; }
+.ans.wrong { background: #b3263a; }
+.ans.dim { opacity: .4; }
+
+/* ---------- camp / shop ---------- */
+.shop { display: grid; gap: 10px; }
+.item { display: grid; grid-template-columns: 46px 1fr auto; gap: 12px; align-items: center; }
+.item .icon { width: 46px; height: 46px; border: 3px solid var(--edge); border-radius: 10px; background: var(--night); display: grid; place-items: center; padding: 5px; }
+.item .icon svg { width: 100%; height: 100%; display: block; }
+.item .nm { font-weight: 900; }
+.item .desc { font-size: .85rem; color: var(--muted); line-height: 1.3; }
+.item .btn { font-size: 1rem; min-height: 44px; padding: 4px 12px; white-space: nowrap; }
+.shop-msg { min-height: 1.4em; font-weight: 800; text-align: center; color: var(--gold); }
+
+/* ---------- end ---------- */
+.end-scene { height: 160px; position: relative; }
+.end-scene .fighter.hero { left: 22%; }
+.end-scene .fighter.foe { right: 14%; width: 22%; max-width: 100px; }
+.end-scene .fighter.foe.boss { width: 26%; max-width: 116px; }
+.end-scene .fighter.hero { width: 12%; max-width: 58px; }
+.end-scene .fighter.hero.down { bottom: 4%; }
+.end-scene .crystal { position: absolute; z-index: 2; left: 41%; bottom: 52%; width: 13%; max-width: 54px; animation: bob 1.6s ease-in-out infinite; }
+.end-scene .crystal svg { display: block; width: 100%; }
+.big-score { font-family: var(--display); font-size: clamp(3rem, 15vw, 4.4rem); line-height: 1; color: var(--gold); text-shadow: 0 4px 0 var(--edge); font-variant-numeric: tabular-nums; }
+.summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.summary > div { background: var(--night); border: 2px solid var(--edge); border-radius: 10px; padding: 6px 10px; }
+.summary .k { font-size: .72rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.summary .v { font-family: var(--display); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.end-buttons { display: grid; gap: 10px; }
+
+/* short phones: tighten the battle screen so everything fits without scrolling */
+@media (max-height: 720px) {
+  .app { padding-top: 8px; }
+  #screen-battle { gap: 8px; }
+  #screen-battle .panel { padding: 8px 12px; }
+  .arena { height: clamp(150px, 27vh, 210px); }
+  .question { font-size: clamp(1.7rem, 8.5vw, 2.5rem); }
+  .ans { min-height: 54px; font-size: clamp(1.5rem, 7vw, 2rem); }
+  .btn.small { min-height: 38px; }
+  .timer { margin-top: 2px; }
+}
+/* phone held sideways: arena on the left; question, answers and tools on the right */
+@media (max-height: 500px) and (orientation: landscape) {
+  .app { max-width: 920px; padding: 6px 16px; }
+  #screen-battle { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "hud hud" "arena q" "arena answers" "arena tools"; gap: 6px 14px; align-items: start; }
+  #screen-battle .hud { grid-area: hud; padding: 4px 12px; grid-template-columns: auto 1fr auto; }
+  #screen-battle .hud .bar { grid-column: 2 !important; grid-row: 1; }
+  #screen-battle .arena { grid-area: arena; height: calc(100vh - 70px); max-height: 300px; }
+  #screen-battle .qpanel { grid-area: q; padding: 4px 10px; }
+  #screen-battle .answers { grid-area: answers; gap: 8px; }
+  #screen-battle .tools { grid-area: tools; }
+  .question { font-size: 1.8rem; }
+  .ans { min-height: 46px; font-size: 1.6rem; }
+  .btn.small { min-height: 36px; padding: 4px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+<main class="app">
+
+  <!-- ============ INTRO ============ -->
+  <section class="screen" id="screen-intro">
+    <header class="title-block">
+      <div class="avatar" id="title-hero"></div>
+      <div>
+        <h1>Number Quest</h1>
+        <p class="sub">Save the Crystal of Numbers</p>
+      </div>
+    </header>
+
+    <div class="panel">
+      <p>The <b>Dragon King</b> has stolen the Crystal of Numbers and hidden it in Volcano Castle. Fight your way through five lands using <b>times tables</b> and <b>division</b> to get it back!</p>
+    </div>
+
+    <div class="panel">
+      <h2>Make your hero</h2>
+      <div class="builder">
+        <div class="stage"><div class="avatar" id="hero-preview"></div></div>
+        <div>
+          <label for="hero-name">Hero name</label>
+          <input type="text" id="hero-name" maxlength="12" autocomplete="off" spellcheck="false" value="Hero">
+          <span class="lbl" id="body-label">Hero</span>
+          <div class="bodies" id="bodies" role="radiogroup" aria-labelledby="body-label"></div>
+          <span class="lbl" id="swatch-label">Outfit colour</span>
+          <div class="swatches" id="swatches" role="radiogroup" aria-labelledby="swatch-label"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>How to play</h2>
+      <ol class="rules">
+        <li><span class="n">1</span><span>Pick a monster on the map. In battle, a maths question appears. <b>Tap the right answer</b> (or press 1, 2, 3, 4) to hit the monster.</span></li>
+        <li><span class="n">2</span><span>Answer within <b>5 seconds</b> for a <b>critical hit</b> that does extra damage. Get <b>3 right in a row</b> for a combo that hits even harder.</span></li>
+        <li><span class="n">3</span><span>A wrong answer, or running out of time, lets the monster <b>hit you</b>. Drink a <b>potion</b> to heal (press H).</span></li>
+        <li><span class="n">4</span><span>Win battles to earn <b>XP</b> and <b>gold</b>. Level up to get stronger, and spend gold at camp on swords, shields and potions.</span></li>
+        <li><span class="n">5</span><span>Beat the <b>boss</b> of each land to move on. Each land has harder questions. Defeat the Dragon King to win!</span></li>
+      </ol>
+    </div>
+
+    <p class="center muted" id="intro-best"></p>
+    <button class="btn" id="btn-start" type="button">Start adventure</button>
+  </section>
+
+  <!-- ============ MAP ============ -->
+  <section class="screen" id="screen-map" hidden>
+    <div class="panel stats" id="map-stats"></div>
+    <div class="world" id="world" aria-label="Your journey"></div>
+    <div class="panel zone-card">
+      <div class="zone-head">
+        <div class="num" id="zone-num"></div>
+        <h2 id="zone-name"></h2>
+        <p class="muted" id="zone-blurb"></p>
+      </div>
+      <div class="path" id="path"></div>
+    </div>
+    <p class="map-msg" id="map-msg" role="status"></p>
+    <button class="btn" id="btn-fight" type="button">Fight!</button>
+    <div class="row">
+      <button class="btn alt" id="btn-map-potion" type="button">Drink potion</button>
+      <button class="btn alt" id="btn-quit" type="button">Main menu</button>
+    </div>
+  </section>
+
+  <!-- ============ BATTLE ============ -->
+  <section class="screen" id="screen-battle" hidden>
+    <div class="panel hud" id="hud"></div>
+    <div class="arena" id="arena">
+      <div class="fighter hero" id="f-hero"><div class="avatar" id="battle-hero"></div></div>
+      <div class="fighter foe" id="f-foe">
+        <div class="foe-label"><div class="nm" id="foe-name"></div><div class="bar" id="foe-bar"><i></i><span></span></div></div>
+        <div class="body" id="foe-body"></div>
+      </div>
+      <div class="pause-cover" id="pause-cover" hidden>
+        <h2>Paused</h2>
+        <button class="btn" id="btn-resume" type="button">Keep fighting</button>
+      </div>
+    </div>
+    <div class="panel qpanel">
+      <div class="question" id="question" aria-live="polite"></div>
+      <div class="feedback" id="feedback" aria-live="assertive"></div>
+      <div class="timer" id="timer"><span>Time</span><div class="bar"><i id="timer-bar"></i></div><span class="secs" id="timer-secs"></span></div>
+    </div>
+    <div class="answers" id="answers">
+      <button class="ans" type="button" data-i="0"><span class="key">1</span><span class="num"></span></button>
+      <button class="ans" type="button" data-i="1"><span class="key">2</span><span class="num"></span></button>
+      <button class="ans" type="button" data-i="2"><span class="key">3</span><span class="num"></span></button>
+      <button class="ans" type="button" data-i="3"><span class="key">4</span><span class="num"></span></button>
+    </div>
+    <div class="row tools">
+      <button class="btn alt small" id="btn-potion" type="button">Potion</button>
+      <button class="btn alt small" id="btn-pause" type="button">Pause</button>
+      <button class="btn alt small" id="btn-sound" type="button" aria-pressed="true">Sound on</button>
+    </div>
+  </section>
+
+  <!-- ============ CAMP ============ -->
+  <section class="screen" id="screen-camp" hidden>
+    <div>
+      <h1 id="camp-title">Land cleared!</h1>
+      <p class="sub" id="camp-sub"></p>
+    </div>
+    <div class="panel stats" id="camp-stats"></div>
+    <div class="panel">
+      <h2>Camp shop</h2>
+      <p class="muted">You rested by the fire and your health is full. Spend your gold before the next land.</p>
+      <div class="shop" id="shop" style="margin-top:12px"></div>
+      <p class="shop-msg" id="shop-msg" role="status"></p>
+    </div>
+    <button class="btn" id="btn-continue" type="button">Continue</button>
+  </section>
+
+  <!-- ============ END ============ -->
+  <section class="screen" id="screen-end" hidden>
+    <div class="arena end-scene" id="end-scene" role="img"></div>
+    <div>
+      <h1 id="end-title"></h1>
+      <p class="sub" id="end-msg"></p>
+    </div>
+    <div class="panel center">
+      <div class="lbl">Score</div>
+      <div class="big-score" id="end-score">0</div>
+      <p id="end-best" style="font-weight:900"></p>
+    </div>
+    <div class="summary" id="end-summary"></div>
+    <div class="end-buttons">
+      <button class="btn" id="btn-retry" type="button">Try again from camp</button>
+      <button class="btn alt" id="btn-replay" type="button">New adventure</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Helpers ================= */
+  var rand = Math.random;
+  function rnd(a, b) { return a + Math.floor(rand() * (b - a + 1)); }
+  function pick(arr) { return arr[rnd(0, arr.length - 1)]; }
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) { var j = rnd(0, i), t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+  /* ================= Pixel sprites ================= */
+  // Each letter is one block; '.' is empty. Palettes give each letter a colour.
+  var O = '#14142b';
+  var SPRITES = {
+    heroBoy: [
+      '.....oooooo.....',
+      '....ohhhhhho....',
+      '...ohhlhhlhho...',
+      '..ohhhhhhhhhho..',
+      '..ohhhhhhhhhho..',
+      '..ohhhsssshhho..',
+      '..ohskssssksho..',
+      '..oSskssssksSo..',
+      '...osssssssso...',
+      '...oSssmmssSo...',
+      '....oSssssSo....',
+      '.....osssso.....',
+      '.oaaaccccccaaao.',
+      '.oAAaccccccaAAo.',
+      '.osoCccccccCoso.',
+      '.osoCccccccCoso.',
+      '.osonnnyynnnoso.',
+      '.ossopppppposso.',
+      '..ooopPppPpooo..',
+      '....oppooppo....',
+      '....oppooppo....',
+      '....oppooppo....',
+      '....oppooppo....',
+      '....obboobbo....',
+      '...obbBooBbbo...',
+      '...oooooooooo...'
+    ],
+    heroGirl: [
+      '.....oooooo.....',
+      '....ohhhhhho....',
+      '...rhhlhhlhho...',
+      '..orrhhhhhhhho..',
+      '.ohhhhhhhhhhhho.',
+      '.ohhhhsssshhhho.',
+      '.ohhsksssskshho.',
+      '.ohhSksssskShho.',
+      '.ohhossssssohho.',
+      '.ohhoSsmmsSohho.',
+      '.ohho.SssS.ohho.',
+      '.ohho.osso.ohho.',
+      '.ohhaccccccahho.',
+      '.ohHaccccccaHho.',
+      '.oohCccccccChoo.',
+      '.osoCccccccCoso.',
+      '.osonnnyynnnoso.',
+      '.ossoccccccosso.',
+      '..occCccccCcco..',
+      '..oCcCccccCcCo..',
+      '..oooooooooooo..',
+      '....oppooppo....',
+      '....oppooppo....',
+      '....obboobbo....',
+      '...obbBooBbbo...',
+      '...oooooooooo...'
+    ],
+    sword: [
+      '.o.',
+      'olo',
+      'olo',
+      'olo',
+      'olo',
+      'olo',
+      'yyy',
+      '.b.',
+      '.b.'
+    ],
+    slime: [
+      '............',
+      '....oooo....',
+      '..oobbbboo..',
+      '.obblbbbbbo.',
+      '.oblbbbbbbo.',
+      'obbwkbbwkbbo',
+      'obbwkbbwkbbo',
+      'obbbbbbbbbbo',
+      'obbbkkkkbbbo',
+      'obbbbbbbbbbo',
+      '.obbbbbbbbo.',
+      '..oooooooo..'
+    ],
+    bat: [
+      '............',
+      '....o..o....',
+      '....oooo....',
+      'o..obbbbo..o',
+      'oo.obwbwo.oo',
+      'obooobbooobo',
+      'obbbbbbbbbbo',
+      'obbo.bb.obbo',
+      'obo..oo..obo',
+      'oo........oo',
+      'o..........o',
+      '............'
+    ],
+    goblin: [
+      '....oooo....',
+      'o..obbbbo..o',
+      'obobbbbbbobo',
+      '.obbwkbwkbo.',
+      '..obbbbbbo..',
+      '..obkkkkbo..',
+      '...oobboo...',
+      '..occcccco..',
+      '.obccccccbo.',
+      '.obccccccbo.',
+      '..occoocco..',
+      '..oo....oo..'
+    ],
+    skeleton: [
+      '..oooooooo..',
+      '.obbbbbbbbo.',
+      '.obkkbbkkbo.',
+      '.obkkbbkkbo.',
+      '.obbbkkbbbo.',
+      '..obkbbkbo..',
+      '...oobboo...',
+      '..oobbbboo..',
+      '.ob.obbo.bo.',
+      '.ob.obbo.bo.',
+      '...ob..bo...',
+      '...oo..oo...'
+    ],
+    golem: [
+      '...oooooo...',
+      '..obbbbbbo..',
+      '..obwbbwbo..',
+      '..obbkkbbo..',
+      'oooobbbboooo',
+      'obbllbbllbbo',
+      'obbbbbbbbbbo',
+      'obbolbblobbo',
+      'oooobbbboooo',
+      '...obbbbo...',
+      '..obboobbo..',
+      '..ooo..ooo..'
+    ],
+    dragon: [
+      '.o........o.',
+      '.oo.oooo.oo.',
+      '..oobbbboo..',
+      'o.obwbbwbo.o',
+      'oo.obbbbo.oo',
+      'obo.okko.obo',
+      'obbbobbobbbo',
+      'obbbbbbbbbbo',
+      '.obbbllbbbo.',
+      '..obbllbbo..',
+      '..obboobbo..',
+      '..ooo..ooo..'
+    ],
+    crown: [
+      'o..o..o',
+      'oyoyoyo',
+      'oyyryyo',
+      'ooooooo'
+    ],
+    tent: [
+      '...oo...',
+      '..obbo..',
+      '.obbbbo.',
+      '.obkkbo.',
+      'obbkkbbo',
+      'oooooooo'
+    ],
+    potion: [
+      '..oo..',
+      '..bo..',
+      '.oyyo.',
+      'orrrro',
+      'orwrro',
+      'orrrro',
+      '.oooo.'
+    ],
+    shield: [
+      'oooooo',
+      'obbbbo',
+      'obybbo',
+      'obbbbo',
+      '.obbo.',
+      '..oo..'
+    ],
+    crystal: [
+      '..oo..',
+      '.oblo.',
+      'obbllo',
+      'obbblo',
+      'obbbbo',
+      '.obbo.',
+      '..oo..'
+    ]
+  };
+  var BASE_PAL = { o: O, w: '#ffffff', k: O, l: '#ffffff', c: '#8d5a3b', y: '#ffd23f', r: '#d62839', b: '#888888' };
+
+  function spriteSVG(name, pal) {
+    var rows = SPRITES[name], w = rows[0].length, h = rows.length, out = '', p = {}, key;
+    for (key in BASE_PAL) p[key] = BASE_PAL[key];
+    for (key in pal || {}) p[key] = pal[key];
+    rows.forEach(function (r, y) {
+      var x = 0;
+      while (x < w) {
+        var ch = r[x];
+        if (ch === '.') { x++; continue; }
+        var x2 = x;
+        while (x2 < w && r[x2] === ch) x2++;
+        out += '<rect x="' + x + '" y="' + y + '" width="' + (x2 - x) + '" height="1" fill="' + (p[ch] || '#f0f') + '"/>';
+        x = x2;
+      }
+    });
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" shape-rendering="crispEdges" data-sprite="' + name + '" aria-hidden="true">' + out + '</svg>';
+  }
+
+  var OUTFITS = [
+    { id: 'red', label: 'Red', color: '#e63946' },
+    { id: 'blue', label: 'Blue', color: '#3a86ff' },
+    { id: 'green', label: 'Green', color: '#2a9d8f' },
+    { id: 'purple', label: 'Purple', color: '#8338ec' },
+    { id: 'orange', label: 'Orange', color: '#fb8500' },
+    { id: 'pink', label: 'Pink', color: '#ff4d9d' }
+  ];
+  var SWORD_NAMES = ['Wooden sword', 'Iron sword', 'Gold sword', 'Crystal sword'];
+  var SWORD_COLORS = ['#c08a52', '#d5dee8', '#ffd23f', '#7df9ff'];
+  var SHIELD_NAMES = ['No shield', 'Wooden shield', 'Iron shield'];
+
+  var BODIES = [{ id: 'boy', label: 'Boy', sprite: 'heroBoy' }, { id: 'girl', label: 'Girl', sprite: 'heroGirl' }];
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    function c(v) { v = Math.round(v * f); return (v < 16 ? '0' : '') + Math.min(255, v).toString(16); }
+    return '#' + c(r) + c(g) + c(b);
+  }
+  function heroHTML(outfit, swordLevel, body) {
+    var o = OUTFITS.filter(function (x) { return x.id === outfit; })[0] || OUTFITS[0];
+    var b = BODIES.filter(function (x) { return x.id === body; })[0] || BODIES[0];
+    return spriteSVG(b.sprite, {
+        h: '#241a15', H: '#120d0a', l: '#5a463a',          // hair, shadow, shine
+        s: '#d9a066', S: '#b97f4b',                         // skin, shadow
+        w: '#ffffff', k: '#1b1b1b', m: '#a4483f',           // eyes, mouth
+        c: o.color, C: shade(o.color, 0.72), r: shade(o.color, 1.25),   // outfit, its shadow, hair ribbon
+        a: '#c8d1dc', A: '#8995a5',                         // shoulder armour
+        n: '#5b3a1e', y: '#ffd23f',                         // belt and buckle
+        p: '#2d3561', P: '#1f2547', b: '#6b4423', B: '#3d2614'  // trousers, boots
+      }) +
+      '<div class="sword">' + spriteSVG('sword', { l: SWORD_COLORS[swordLevel || 0], y: '#ffd23f', b: '#6b4423' }) + '</div>';
+  }
+
+  /* ================= The five lands ================= */
+  var ZONES = [
+    { name: 'Green Meadow', short: 'Meadow', blurb: 'Bouncy slimes and sleepy bats. A gentle start!',
+      sky: ['#7fd3ff', '#d6f4ff'], ground: '#5bbf4a', time: 20,
+      kinds: ['mul5'], bossKinds: ['mul5', 'mul9'],
+      foes: [{ name: 'Green Slime', sprite: 'slime', pal: { b: '#62d26f', l: '#b5f5a8' } },
+             { name: 'Cave Bat', sprite: 'bat', pal: { b: '#7b5cc4', w: '#ffd23f' } }],
+      boss: { name: 'King Slime', sprite: 'slime', pal: { b: '#ff5d73', l: '#ffb3bf' } } },
+    { name: 'Whisper Forest', short: 'Forest', blurb: 'Sneaky goblins hide in the trees. Division joins the fight!',
+      sky: ['#2f6b5a', '#9ed9b0'], ground: '#3d7a3a', time: 18,
+      kinds: ['mul9', 'div5'], bossKinds: ['mul12', 'div5'],
+      foes: [{ name: 'Goblin Scout', sprite: 'goblin', pal: { b: '#7cc957', c: '#8d5a3b' } },
+             { name: 'Leaf Bat', sprite: 'bat', pal: { b: '#2f8f5b', w: '#ff5964' } }],
+      boss: { name: 'Goblin Chief', sprite: 'goblin', pal: { b: '#5a9e3a', c: '#b22d3a' } } },
+    { name: 'Sunburn Desert', short: 'Desert', blurb: 'Rattling skeletons in the sand. All tables up to 12 × 12.',
+      sky: ['#ff9f43', '#ffe6a8'], ground: '#e0b25b', time: 16,
+      kinds: ['mul12', 'div12'], bossKinds: ['mul12', 'div12', 'missing'],
+      foes: [{ name: 'Sand Blob', sprite: 'slime', pal: { b: '#e8c26b', l: '#fff0b8' } },
+             { name: 'Bone Warrior', sprite: 'skeleton', pal: { b: '#f2efe4' } }],
+      boss: { name: 'Pharaoh Bones', sprite: 'skeleton', pal: { b: '#ffe08a', k: '#3b2508' } } },
+    { name: 'Frost Caves', short: 'Frost', blurb: 'Icy golems guard the caves. Watch out for missing numbers!',
+      sky: ['#3a5a8c', '#cdeaff'], ground: '#e3f4ff', time: 15,
+      kinds: ['div12', 'missing', 'big'], bossKinds: ['missing', 'big', 'tens'],
+      foes: [{ name: 'Ice Bat', sprite: 'bat', pal: { b: '#7fc8f8', w: '#ffffff' } },
+             { name: 'Ice Golem', sprite: 'golem', pal: { b: '#9ad8f5', l: '#e8fbff', w: '#1b4e7a', k: '#1b4e7a' } }],
+      boss: { name: 'Frost Giant', sprite: 'golem', pal: { b: '#e8f6ff', l: '#7fd3ff', w: '#d62839', k: '#1b4e7a' } } },
+    { name: 'Volcano Castle', short: 'Volcano', blurb: 'The Dragon King waits at the top. Big numbers, hot battles!',
+      sky: ['#3b0d1f', '#c2413b'], ground: '#4a2c2a', time: 14,
+      kinds: ['big', 'tens', 'long', 'missing'], bossKinds: ['big', 'tens', 'long', 'missing'],
+      foes: [{ name: 'Fire Skeleton', sprite: 'skeleton', pal: { b: '#ffb38a', k: '#5c0f0f' } },
+             { name: 'Lava Golem', sprite: 'golem', pal: { b: '#7a2e1f', l: '#ffb000', w: '#ffd23f', k: '#2b0b07' } }],
+      boss: { name: 'Dragon King', sprite: 'dragon', pal: { b: '#d62839', l: '#ffd23f', w: '#fff3b0' } } }
+  ];
+
+  /* ================= Rules and numbers ================= */
+  var NORMAL_HP = [30, 45, 60, 80, 100], BOSS_HP = [70, 110, 150, 200, 260];
+  var NORMAL_DMG = [8, 10, 12, 15, 18], BOSS_DMG = [12, 14, 17, 20, 25];
+  var XP_NORMAL = 40, XP_BOSS = 100, XP_PER_LEVEL = 100;
+  var CRIT_SECONDS = 5, COMBO_AT = 3, BOSS_TIME_CUT = 2;
+  var START_POTIONS = 2, MAX_POTIONS = 5, POTION_HEAL = 50, POTION_COST = 20;
+  var SWORD_COST = [50, 100, 150], SHIELD_COST = [60, 120];
+
+  function maxHpFor(level) { return 100 + 10 * (level - 1); }
+  function attackFor(h) { return 10 + 3 * (h.level - 1) + 8 * h.sword; }
+  function damageFor(atk, crit, combo) { return Math.round(atk * (crit ? 1.5 : 1) * (combo >= COMBO_AT ? 1.25 : 1)); }
+  function hurtFor(dmg, shield) { return Math.max(1, Math.round(dmg * (1 - 0.2 * shield))); }
+
+  function foeFor(zi, idx) {
+    var z = ZONES[zi], boss = idx === 2, d = boss ? z.boss : z.foes[idx];
+    var hp = (boss ? BOSS_HP : NORMAL_HP)[zi];
+    return { name: d.name, sprite: d.sprite, pal: d.pal, boss: boss, hp: hp, maxHp: hp,
+             dmg: (boss ? BOSS_DMG : NORMAL_DMG)[zi], xp: boss ? XP_BOSS : XP_NORMAL,
+             gold: boss ? 30 + 10 * (zi + 1) : 10 + 5 * (zi + 1),
+             time: z.time - (boss ? BOSS_TIME_CUT : 0) };
+  }
+
+  /* ================= Questions ================= */
+  // Every question is "a op b = c" with one of a, b, c hidden.
+  function mul(x, y, hide) { return { a: x, op: '×', b: y, c: x * y, hide: hide || 'c' }; }
+  function div(d, q, hide) { return { a: d * q, op: '÷', b: d, c: q, hide: hide || 'c' }; }
+
+  function makeEquation(zi, boss) {
+    var z = ZONES[zi], kind = pick(boss ? z.bossKinds : z.kinds), x, y;
+    switch (kind) {
+      case 'mul5': return rand() < 0.5 ? mul(pick([2, 3, 4, 5, 10]), rnd(2, 10)) : mul(rnd(2, 10), pick([2, 3, 4, 5, 10]));
+      case 'mul9': return mul(rnd(2, 9), rnd(2, 10));
+      case 'div5': return div(rnd(2, 5), rnd(2, 10));
+      case 'mul12': return mul(rnd(2, 12), rnd(2, 12));
+      case 'div12': return div(rnd(2, 12), rnd(2, 12));
+      case 'missing':
+        x = rnd(2, 12); y = rnd(2, 12);
+        return rand() < 0.6 ? mul(x, y, rand() < 0.5 ? 'a' : 'b') : div(x, y, 'b');
+      case 'big':
+        x = rnd(12, 19); y = rnd(3, 9);
+        return rand() < 0.5 ? mul(x, y) : div(y, x);
+      case 'tens':
+        x = 10 * rnd(2, 9); y = rnd(2, 9);
+        return rand() < 0.5 ? mul(x, y) : div(y, x);
+      default: // 'long': a two- or three-digit number divided by one digit, with a whole answer
+        return div(rnd(3, 9), rnd(12, 40));
+    }
+  }
+
+  // Three wrong answers that look like real mistakes (off by one group, off by one, etc.).
+  function makeOptions(eq) {
+    var ans = eq[eq.hide], pool = [];
+    if (eq.op === '×' && eq.hide === 'c') {
+      pool.push(eq.a * (eq.b + 1), eq.a * (eq.b - 1), (eq.a + 1) * eq.b, (eq.a - 1) * eq.b, ans + 10, ans - 10, ans + 1, ans - 1, ans + 2, ans - 2);
+    } else {
+      pool.push(ans + 1, ans - 1, ans + 2, ans - 2, ans + 3, ans - 3);
+      if (ans >= 20) pool.push(ans + 10, ans - 10);
+    }
+    var seen = {}, wrong = [];
+    seen[ans] = true;
+    shuffle(pool).forEach(function (v) {
+      if (wrong.length < 3 && v > 0 && !seen[v]) { seen[v] = true; wrong.push(v); }
+    });
+    for (var k = 4; wrong.length < 3; k++) {
+      if (!seen[ans + k]) { seen[ans + k] = true; wrong.push(ans + k); }
+    }
+    return shuffle(wrong.concat([ans]));
+  }
+
+  function eqText(eq, reveal) {
+    function part(k) { return (eq.hide === k && !reveal) ? '?' : String(eq[k]); }
+    return part('a') + ' ' + eq.op + ' ' + part('b') + ' = ' + part('c');
+  }
+
+  function makeQuestion(zi, boss, avoidText) {
+    var eq, text, tries = 0;
+    do { eq = makeEquation(zi, boss); text = eqText(eq, false); tries++; } while (text === avoidText && tries < 20);
+    return { eq: eq, text: text, full: eqText(eq, true), answer: eq[eq.hide], options: makeOptions(eq) };
+  }
+
+  /* ================= Hero ================= */
+  function newHero(name, outfit, body) {
+    return { name: name, outfit: outfit, body: body === 'girl' ? 'girl' : 'boy', level: 1, xp: 0, hp: maxHpFor(1), maxHp: maxHpFor(1),
+             gold: 0, potions: START_POTIONS, sword: 0, shield: 0, score: 0, zone: 0, node: 0,
+             stats: { correct: 0, asked: 0, crits: 0, defeated: 0, bestCombo: 0 } };
+  }
+  // Returns how many levels were gained.
+  function gainXp(h, xp) {
+    var gained = 0;
+    h.xp += xp;
+    while (h.xp >= XP_PER_LEVEL) { h.xp -= XP_PER_LEVEL; h.level++; gained++; }
+    if (gained) { h.maxHp = maxHpFor(h.level); h.hp = h.maxHp; }
+    return gained;
+  }
+  function canDrink(h) { return h.potions > 0 && h.hp < h.maxHp; }
+  function drink(h) {
+    if (!canDrink(h)) return 0;
+    var before = h.hp;
+    h.potions--; h.hp = Math.min(h.maxHp, h.hp + POTION_HEAL);
+    return h.hp - before;
+  }
+  function priceOf(h, item) {
+    if (item === 'potion') return h.potions < MAX_POTIONS ? POTION_COST : null;
+    if (item === 'sword') return h.sword < SWORD_COST.length ? SWORD_COST[h.sword] : null;
+    return h.shield < SHIELD_COST.length ? SHIELD_COST[h.shield] : null;
+  }
+  function buy(h, item) {
+    var price = priceOf(h, item);
+    if (price === null || h.gold < price) return false;
+    h.gold -= price;
+    if (item === 'potion') h.potions++; else if (item === 'sword') h.sword++; else h.shield++;
+    return true;
+  }
+
+  /* ================= Storage and sound ================= */
+  var BEST_KEY = 'number-quest-best', HERO_KEY = 'number-quest-hero';
+  function loadBest() { try { return parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; } }
+  function saveBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* play on */ } }
+  function loadLook() {
+    var look = { name: 'Hero', outfit: 'red', body: 'boy' };
+    try {
+      var o = JSON.parse(localStorage.getItem(HERO_KEY));
+      if (o && typeof o.name === 'string') look.name = o.name.slice(0, 12) || 'Hero';
+      if (o && OUTFITS.some(function (x) { return x.id === o.outfit; })) look.outfit = o.outfit;
+      if (o && (o.body === 'boy' || o.body === 'girl')) look.body = o.body;
+    } catch (e) { /* default */ }
+    return look;
+  }
+  function saveLook(look) { try { localStorage.setItem(HERO_KEY, JSON.stringify(look)); } catch (e) { /* play on */ } }
+
+  var soundOn = true, audio = null;
+  function beep(freqs, dur, type) {
+    if (!soundOn) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      var t = audio.currentTime;
+      freqs.forEach(function (f, i) {
+        var o = audio.createOscillator(), g = audio.createGain();
+        o.type = type || 'square'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.06, t + i * dur);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (i + 1) * dur);
+        o.connect(g); g.connect(audio.destination);
+        o.start(t + i * dur); o.stop(t + (i + 1) * dur);
+      });
+    } catch (e) { /* no sound here */ }
+  }
+  var SFX = {
+    hit: function () { beep([520, 780], 0.06); },
+    crit: function () { beep([660, 990, 1320], 0.06); },
+    hurt: function () { beep([180, 120], 0.12, 'sawtooth'); },
+    win: function () { beep([523, 659, 784, 1047], 0.09); },
+    level: function () { beep([392, 523, 659, 784, 1047], 0.08, 'triangle'); },
+    heal: function () { beep([440, 660], 0.09, 'triangle'); },
+    buy: function () { beep([880, 1175], 0.06, 'triangle'); },
+    lose: function () { beep([392, 330, 262, 196], 0.18, 'triangle'); }
+  };
+
+  /* ================= Game state and screens ================= */
+  var $ = function (id) { return document.getElementById(id); };
+  var screens = ['intro', 'map', 'battle', 'camp', 'end'];
+  var ansButtons = Array.prototype.slice.call(document.querySelectorAll('.ans'));
+  var look = loadLook();
+  var G = { hero: null, checkpoint: null, screen: 'intro', foe: null, q: null, phase: 'idle',
+            combo: 0, start: 0, deadline: 0, remaining: 0, timeMs: 0, result: '' };
+  var rafId = 0, nextTimer = 0;
+
+  function show(name) {
+    G.screen = name;
+    screens.forEach(function (s) { $('screen-' + s).hidden = s !== name; });
+    window.scrollTo(0, 0);
+  }
+  function setZoneColours(el, zi) {
+    var z = ZONES[zi];
+    el.style.setProperty('--sky1', z.sky[0]);
+    el.style.setProperty('--sky2', z.sky[1]);
+    el.style.setProperty('--ground', z.ground);
+  }
+  function setBar(el, frac, text) {
+    frac = Math.max(0, Math.min(1, frac));
+    el.querySelector('i').style.transform = 'scaleX(' + frac + ')';
+    var span = el.querySelector('span');
+    if (span) span.textContent = text;
+    el.classList.toggle('low', frac < 0.3);
+  }
+
+  function statsHTML(h) {
+    return '<div class="who">' + esc(h.name) + '</div><div class="lv">Level ' + h.level + '</div>' +
+      '<div class="bar" data-bar="hp" style="grid-column:1/-1"><i></i><span></span></div>' +
+      '<div class="bar xpbar" data-bar="xp" style="grid-column:1/-1"><i></i></div>' +
+      '<div class="chips">' +
+        '<span class="chip">Attack <b>' + attackFor(h) + '</b></span>' +
+        '<span class="chip">Gold <b>' + h.gold + '</b></span>' +
+        '<span class="chip">Potions <b>' + h.potions + '</b></span>' +
+        '<span class="chip">' + esc(SWORD_NAMES[h.sword]) + '</span>' +
+        (h.shield ? '<span class="chip">' + esc(SHIELD_NAMES[h.shield]) + '</span>' : '') +
+        '<span class="chip">Score <b>' + h.score + '</b></span>' +
+      '</div>';
+  }
+  function renderStats(el, h) {
+    el.innerHTML = statsHTML(h);
+    setBar(el.querySelector('[data-bar="hp"]'), h.hp / h.maxHp, 'HP ' + h.hp + ' / ' + h.maxHp);
+    setBar(el.querySelector('[data-bar="xp"]'), h.xp / XP_PER_LEVEL, '');
+    el.querySelector('[data-bar="xp"]').classList.remove('low');
+    el.querySelector('[data-bar="xp"]').title = 'XP ' + h.xp + ' / ' + XP_PER_LEVEL;
+  }
+
+  /* ---------- intro ---------- */
+  function renderIntro() {
+    $('hero-name').value = look.name;
+    $('bodies').innerHTML = BODIES.map(function (b) {
+      return '<button type="button" class="body-btn" role="radio" data-body="' + b.id + '" aria-checked="' + (b.id === look.body) + '">' + b.label + '</button>';
+    }).join('');
+    $('swatches').innerHTML = OUTFITS.map(function (o) {
+      return '<button type="button" class="swatch" role="radio" data-outfit="' + o.id + '" aria-label="' + o.label + '" aria-checked="' +
+        (o.id === look.outfit) + '" style="background:' + o.color + '"></button>';
+    }).join('');
+    updatePreview();
+    var b = loadBest();
+    $('intro-best').textContent = b ? 'Best score so far: ' + b : 'Can you beat the Dragon King?';
+  }
+  function updatePreview() {
+    $('hero-preview').innerHTML = heroHTML(look.outfit, 0, look.body);
+    $('title-hero').innerHTML = heroHTML(look.outfit, 3, look.body);
+  }
+  function cleanName(s) { s = String(s || '').replace(/\s+/g, ' ').trim().slice(0, 12); return s || 'Hero'; }
+
+  /* ---------- map ---------- */
+  function nodeLeft(i) { return (12.5 + 25 * i) + '%'; }
+
+  function renderMap(fromNode) {
+    var h = G.hero, zi = h.zone, z = ZONES[zi];
+    renderStats($('map-stats'), h);
+    $('world').innerHTML = ZONES.map(function (zz, i) {
+      return '<span class="' + (i < zi ? 'done' : i === zi ? 'here' : '') + '">' + (i + 1) + '<br>' + zz.short + '</span>';
+    }).join('');
+    $('zone-num').textContent = 'Land ' + (zi + 1) + ' of ' + ZONES.length;
+    $('zone-name').textContent = z.name;
+    $('zone-blurb').textContent = z.blurb;
+    var path = $('path');
+    setZoneColours(path, zi);
+    var html = '<div class="node' + (h.node === 0 ? '' : ' done') + '" style="left:0"><div class="pad">' +
+      spriteSVG('tent', { b: '#f4a261', k: '#5c2a0e' }) + '</div><span class="tag">Camp</span></div>';
+    for (var i = 0; i < 3; i++) {
+      var f = foeFor(zi, i), cls = i < h.node ? ' done' : i === h.node ? ' next' : '';
+      html += '<div class="node' + (f.boss ? ' boss' : '') + cls + '" style="left:' + (25 * (i + 1)) + '%"><div class="pad">' +
+        spriteSVG(f.sprite, f.pal) + '</div><span class="tag">' + (i < h.node ? 'Beaten' : esc(f.name)) + '</span></div>';
+    }
+    html += '<div class="walker" id="walker" style="left:' + nodeLeft(fromNode == null ? h.node : fromNode) + '"><div class="avatar">' + heroHTML(h.outfit, h.sword, h.body) + '</div></div>';
+    path.innerHTML = html;
+    if (fromNode != null && fromNode !== h.node) {
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        var w = $('walker'); if (w) w.style.left = nodeLeft(h.node);
+      }); });
+    }
+    var next = foeFor(zi, h.node);
+    $('btn-fight').textContent = next.boss ? 'Fight the boss: ' + next.name : 'Fight ' + next.name;
+    $('btn-map-potion').disabled = !canDrink(h);
+    $('btn-map-potion').textContent = 'Drink potion (' + h.potions + ')';
+  }
+
+  /* ---------- battle ---------- */
+  function renderHud() {
+    var h = G.hero;
+    $('hud').innerHTML = '<div class="who">' + esc(h.name) + ' · Lv ' + h.level + '</div>' +
+      '<div class="right"><span class="chip">Score <b>' + h.score + '</b></span>' +
+      (G.combo >= COMBO_AT ? '<span class="chip"><b>Combo ×' + G.combo + '</b></span>' : '') + '</div>' +
+      '<div class="bar" id="hud-hp" style="grid-column:1/-1"><i></i><span></span></div>';
+    setBar($('hud-hp'), h.hp / h.maxHp, 'HP ' + h.hp + ' / ' + h.maxHp);
+    $('btn-potion').textContent = 'Potion (' + h.potions + ')';
+    $('btn-potion').disabled = !(G.phase === 'asking' && canDrink(h));
+    $('btn-pause').disabled = G.phase !== 'asking';
+  }
+  function renderFoe() {
+    var f = G.foe;
+    $('foe-name').textContent = f.name;
+    setBar($('foe-bar'), f.hp / f.maxHp, f.hp + ' / ' + f.maxHp);
+    $('foe-bar').classList.remove('low');
+  }
+  function pop(text, cls, side) {
+    var el = document.createElement('div');
+    el.className = 'pop ' + (cls || '');
+    el.textContent = text;
+    el.style.left = side === 'hero' ? '20%' : '76%';
+    el.style.top = '30%';
+    $('arena').appendChild(el);
+    setTimeout(function () { el.remove(); }, 1200);
+  }
+  function banner(text) {
+    var el = document.createElement('div');
+    el.className = 'banner'; el.textContent = text;
+    $('arena').appendChild(el);
+    setTimeout(function () { el.remove(); }, 1500);
+  }
+  function animate(id, cls) {
+    var el = $(id);
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 700);
+  }
+
+  function startBattle() {
+    var h = G.hero;
+    clearTimeout(nextTimer); cancelAnimationFrame(rafId);
+    G.foe = foeFor(h.zone, h.node);
+    G.combo = 0; G.q = null; G.phase = 'intro';
+    setZoneColours($('arena'), h.zone);
+    Array.prototype.forEach.call($('arena').querySelectorAll('.pop,.banner'), function (e) { e.remove(); });
+    $('f-hero').className = 'fighter hero';
+    $('battle-hero').innerHTML = heroHTML(h.outfit, h.sword, h.body);
+    $('f-foe').className = 'fighter foe' + (G.foe.boss ? ' boss' : '');
+    $('foe-body').innerHTML = spriteSVG(G.foe.sprite, G.foe.pal) + (G.foe.boss ? '<div class="crown">' + spriteSVG('crown') + '</div>' : '');
+    $('pause-cover').hidden = true;
+    $('question').textContent = '';
+    $('feedback').textContent = G.foe.boss ? 'Boss battle! ' + G.foe.name + ' appears!' : 'A wild ' + G.foe.name + ' appears!';
+    $('feedback').className = 'feedback';
+    ansButtons.forEach(function (b) { b.disabled = true; b.className = 'ans'; b.querySelector('.num').textContent = ''; });
+    G.timeMs = G.foe.time * 1000;
+    G.remaining = G.timeMs;
+    renderTimer();
+    renderHud(); renderFoe();
+    show('battle');
+    if (G.foe.boss) beep([196, 233, 262], 0.15, 'sawtooth');
+    nextTimer = setTimeout(nextQuestion, 1100);
+  }
+
+  function nextQuestion() {
+    var h = G.hero;
+    G.q = makeQuestion(h.zone, G.foe.boss, G.q && G.q.text);
+    G.phase = 'asking';
+    G.timeMs = G.foe.time * 1000;
+    G.start = performance.now();
+    G.deadline = G.start + G.timeMs;
+    G.remaining = G.timeMs;
+    $('question').innerHTML = esc(G.q.text).replace('?', '<span class="gap">?</span>');
+    $('feedback').textContent = '';
+    $('feedback').className = 'feedback';
+    ansButtons.forEach(function (b, i) {
+      b.className = 'ans'; b.disabled = false;
+      b.querySelector('.num').textContent = G.q.options[i];
+    });
+    renderHud();
+    cancelAnimationFrame(rafId);
+    tick();
+  }
+
+  function renderTimer() {
+    var frac = Math.max(0, G.remaining / G.timeMs), used = G.timeMs - G.remaining;
+    $('timer-bar').style.transform = 'scaleX(' + frac + ')';
+    $('timer').classList.toggle('crit', G.phase === 'asking' && used <= CRIT_SECONDS * 1000);
+    $('timer').classList.toggle('low', frac < 0.25);
+    $('timer-secs').textContent = Math.ceil(Math.max(0, G.remaining) / 1000) + 's';
+  }
+
+  function tick() {
+    if (G.phase !== 'asking') return;
+    G.remaining = G.deadline - performance.now();
+    renderTimer();
+    if (G.remaining <= 0) { resolve(-1); return; }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // choice: index of the tapped answer, or -1 when time ran out.
+  function resolve(choice) {
+    if (G.phase !== 'asking') return;      // ignores double taps and late key presses
+    var h = G.hero, f = G.foe, q = G.q, z1 = h.zone + 1;
+    G.phase = 'result';
+    cancelAnimationFrame(rafId);
+    G.remaining = Math.max(0, G.deadline - performance.now());
+    var used = G.timeMs - G.remaining;
+    var correctIdx = q.options.indexOf(q.answer), right = choice === correctIdx;
+    h.stats.asked++;
+
+    ansButtons.forEach(function (b, i) {
+      b.disabled = true;
+      b.classList.add(i === correctIdx ? 'right' : i === choice ? 'wrong' : 'dim');
+    });
+    var fb = $('feedback'), wait;
+
+    if (right) {
+      G.combo++;
+      h.stats.correct++;
+      h.stats.bestCombo = Math.max(h.stats.bestCombo, G.combo);
+      var crit = used <= CRIT_SECONDS * 1000;
+      if (crit) h.stats.crits++;
+      var dmg = damageFor(attackFor(h), crit, G.combo), pts = 10 * z1 + (crit ? 5 * z1 : 0);
+      f.hp = Math.max(0, f.hp - dmg);
+      h.score += pts;
+      animate('f-hero', 'attack');
+      setTimeout(function () { animate('f-foe', 'hurt'); }, 200);
+      pop((crit ? 'CRIT ' : '') + '-' + dmg, crit ? 'crit' : '', 'foe');
+      (crit ? SFX.crit : SFX.hit)();
+      fb.textContent = (crit ? 'Critical hit! ' : 'Hit! ') + '+' + pts + ' points' + (G.combo >= COMBO_AT ? ' · Combo ×' + G.combo : '');
+      fb.className = 'feedback good';
+      wait = 900;
+      if (f.hp <= 0) { foeDefeated(); return; }
+    } else {
+      G.combo = 0;
+      var hurt = hurtFor(f.dmg, h.shield);
+      h.hp = Math.max(0, h.hp - hurt);
+      $('question').textContent = q.full;
+      animate('f-foe', 'attack');
+      setTimeout(function () { animate('f-hero', 'hurt'); animate('arena', 'shake'); }, 220);
+      pop('-' + hurt, 'bad', 'hero');
+      SFX.hurt();
+      fb.textContent = (choice === -1 ? 'Too slow! ' : 'Ouch! ') + 'The answer was ' + q.full;
+      fb.className = 'feedback bad';
+      wait = 1700;
+      if (h.hp <= 0) {
+        G.phase = 'over';
+        renderHud(); renderFoe();
+        setTimeout(function () { $('f-hero').classList.add('down'); }, 500);
+        nextTimer = setTimeout(function () { endGame(false); }, 1900);
+        return;
+      }
+    }
+    renderHud(); renderFoe();
+    nextTimer = setTimeout(nextQuestion, wait);
+  }
+
+  function foeDefeated() {
+    var h = G.hero, f = G.foe, z1 = h.zone + 1;
+    G.phase = 'reward';
+    h.stats.defeated++;
+    var bonus = (f.boss ? 150 : 50) * z1;
+    h.score += bonus;
+    h.gold += f.gold;
+    var levels = gainXp(h, f.xp);
+    renderHud(); renderFoe();
+    setTimeout(function () { $('f-foe').classList.add('gone'); SFX.win(); }, 450);
+    $('feedback').textContent = 'You beat ' + f.name + '! +' + f.xp + ' XP, +' + f.gold + ' gold, +' + bonus + ' points';
+    $('feedback').className = 'feedback good';
+    if (levels) {
+      setTimeout(function () { banner('Level up! Level ' + h.level); pop('Full HP', 'heal', 'hero'); SFX.level(); }, 900);
+    }
+    var last = h.zone === ZONES.length - 1;
+    nextTimer = setTimeout(function () {
+      if (!f.boss) { h.node++; show('map'); renderMap(h.node - 1); $('map-msg').textContent = 'Walking to the next monster...'; }
+      else if (last) endGame(true);
+      else goToCamp();
+    }, levels ? 2600 : 2000);
+  }
+
+  function setPaused(p) {
+    if (p && G.phase === 'asking') {
+      G.remaining = G.deadline - performance.now();
+      G.phase = 'paused';
+      cancelAnimationFrame(rafId);
+      $('pause-cover').hidden = false;
+      $('btn-resume').focus();
+      renderHud();
+    } else if (!p && G.phase === 'paused') {
+      G.deadline = performance.now() + G.remaining;
+      G.phase = 'asking';
+      $('pause-cover').hidden = true;
+      renderHud();
+      tick();
+    }
+  }
+
+  function usePotion(where) {
+    var h = G.hero;
+    if (where === 'battle' && G.phase !== 'asking') return;
+    var healed = drink(h);
+    if (!healed) return;
+    SFX.heal();
+    if (where === 'battle') { pop('+' + healed, 'heal', 'hero'); renderHud(); }
+    else { renderMap(); $('map-msg').textContent = 'Glug glug! +' + healed + ' HP'; }
+  }
+
+  /* ---------- camp ---------- */
+  var SHOP_ITEMS = [
+    { id: 'potion', name: 'Potion', icon: function () { return spriteSVG('potion'); },
+      desc: function (h) { return 'Heals ' + POTION_HEAL + ' HP. You have ' + h.potions + ' of ' + MAX_POTIONS + '.'; } },
+    { id: 'sword', name: 'Sword upgrade', icon: function (h) { return spriteSVG('sword', { l: SWORD_COLORS[Math.min(h.sword + 1, 3)], b: '#6b4423' }); },
+      desc: function (h) { return h.sword < 3 ? SWORD_NAMES[h.sword + 1] + ': +8 attack.' : 'You have the best sword!'; } },
+    { id: 'shield', name: 'Shield upgrade', icon: function () { return spriteSVG('shield', { b: '#9aa8b8' }); },
+      desc: function (h) { return h.shield < 2 ? SHIELD_NAMES[h.shield + 1] + ': monsters hit you 20% softer.' : 'You have the best shield!'; } }
+  ];
+  function renderCamp() {
+    var h = G.hero;
+    renderStats($('camp-stats'), h);
+    $('shop').innerHTML = SHOP_ITEMS.map(function (it) {
+      var price = priceOf(h, it.id), can = price !== null && h.gold >= price;
+      return '<div class="item"><div class="icon">' + it.icon(h) + '</div><div><div class="nm">' + it.name + '</div><div class="desc">' + it.desc(h) + '</div></div>' +
+        '<button class="btn" type="button" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '>' + (price === null ? 'Max' : price + ' gold') + '</button></div>';
+    }).join('');
+  }
+  function goToCamp() {
+    var h = G.hero, done = ZONES[h.zone].name;
+    h.zone++; h.node = 0; h.hp = h.maxHp;
+    $('camp-title').textContent = done + ' cleared!';
+    $('camp-sub').textContent = 'Next stop: ' + ZONES[h.zone].name;
+    $('shop-msg').textContent = '';
+    $('btn-continue').textContent = 'Go to ' + ZONES[h.zone].name;
+    renderCamp();
+    show('camp');
+  }
+
+  /* ---------- end ---------- */
+  function endGame(won) {
+    var h = G.hero;
+    G.phase = 'over';
+    G.result = won ? 'won' : 'lost';
+    if (won) h.score += 500 + 5 * h.hp;
+    var best = loadBest(), isNew = h.score > best;
+    if (isNew) saveBest(h.score);
+    var scene = $('end-scene');
+    setZoneColours(scene, h.zone);
+    var foe = foeFor(h.zone, h.node);
+    scene.innerHTML = '<div class="fighter hero' + (won ? '' : ' down') + '"><div class="avatar">' + heroHTML(h.outfit, h.sword, h.body) + '</div></div>' +
+      (won ? '<div class="crystal">' + spriteSVG('crystal', { b: '#7df9ff', l: '#e8fdff' }) + '</div>'
+           : '<div class="fighter foe' + (foe.boss ? ' boss' : '') + '"><div class="body">' + spriteSVG(foe.sprite, foe.pal) +
+             (foe.boss ? '<div class="crown">' + spriteSVG('crown') + '</div>' : '') + '</div></div>');
+    scene.setAttribute('aria-label', won ? h.name + ' holds the Crystal of Numbers.' : h.name + ' was knocked down by ' + foe.name + '.');
+    $('end-title').textContent = won ? 'Victory!' : 'Defeated!';
+    $('end-msg').textContent = won ? 'You beat the Dragon King and saved the Crystal of Numbers. The kingdom cheers for ' + h.name + '!'
+      : foe.name + ' knocked you out in ' + ZONES[h.zone].name + '. Rest up and try again!';
+    $('end-score').textContent = h.score;
+    $('end-best').textContent = isNew ? 'New best score!' : 'Best score: ' + best;
+    var s = h.stats, acc = s.asked ? Math.round(100 * s.correct / s.asked) : 0;
+    $('end-summary').innerHTML = [
+      ['Level', h.level], ['Monsters beaten', s.defeated], ['Right answers', s.correct + ' / ' + s.asked],
+      ['Accuracy', acc + '%'], ['Critical hits', s.crits], ['Best combo', s.bestCombo]
+    ].map(function (r) { return '<div><div class="k">' + r[0] + '</div><div class="v">' + r[1] + '</div></div>'; }).join('');
+    $('btn-retry').hidden = won;
+    $('btn-retry').textContent = 'Try again from camp (' + ZONES[h.zone].short + ')';
+    $('btn-replay').textContent = won ? 'Play again' : 'New adventure';
+    $('btn-replay').classList.toggle('alt', !won);
+    (won ? SFX.level : SFX.lose)();
+    show('end');
+    (won ? $('btn-replay') : $('btn-retry')).focus({ preventScroll: true });
+  }
+
+  /* ================= Flow ================= */
+  function newAdventure() {
+    clearTimeout(nextTimer); cancelAnimationFrame(rafId);
+    look.name = cleanName($('hero-name').value || look.name);
+    saveLook(look);
+    G.hero = newHero(look.name, look.outfit, look.body);
+    G.checkpoint = copy(G.hero);
+    G.phase = 'idle'; G.result = '';
+    $('map-msg').textContent = 'Your adventure begins!';
+    show('map'); renderMap();
+  }
+  function retryFromCamp() {
+    clearTimeout(nextTimer); cancelAnimationFrame(rafId);
+    G.hero = copy(G.checkpoint);
+    G.phase = 'idle'; G.result = '';
+    $('map-msg').textContent = 'Back at camp with full health. You can do it!';
+    show('map'); renderMap();
+  }
+
+  /* ================= Controls ================= */
+  $('swatches').addEventListener('click', function (e) {
+    var b = e.target.closest('.swatch'); if (!b) return;
+    look.outfit = b.dataset.outfit;
+    Array.prototype.forEach.call(this.children, function (s) { s.setAttribute('aria-checked', String(s === b)); });
+    updatePreview(); saveLook(look);
+  });
+  $('bodies').addEventListener('click', function (e) {
+    var b = e.target.closest('.body-btn'); if (!b) return;
+    look.body = b.dataset.body;
+    Array.prototype.forEach.call(this.children, function (x) { x.setAttribute('aria-checked', String(x === b)); });
+    updatePreview(); saveLook(look);
+  });
+  $('hero-name').addEventListener('change', function () { look.name = cleanName(this.value); this.value = look.name; saveLook(look); });
+  $('btn-start').addEventListener('click', newAdventure);
+  $('btn-fight').addEventListener('click', function () { $('map-msg').textContent = ''; startBattle(); });
+  $('btn-map-potion').addEventListener('click', function () { usePotion('map'); });
+  $('btn-quit').addEventListener('click', function () { renderIntro(); show('intro'); });
+  ansButtons.forEach(function (b) { b.addEventListener('click', function () { resolve(Number(b.dataset.i)); }); });
+  $('btn-potion').addEventListener('click', function () { usePotion('battle'); });
+  $('btn-pause').addEventListener('click', function () { setPaused(true); });
+  $('btn-resume').addEventListener('click', function () { setPaused(false); });
+  $('btn-sound').addEventListener('click', function () {
+    soundOn = !soundOn;
+    this.textContent = soundOn ? 'Sound on' : 'Sound off';
+    this.setAttribute('aria-pressed', String(soundOn));
+  });
+  $('shop').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-buy]'); if (!b) return;
+    var item = b.dataset.buy;
+    if (buy(G.hero, item)) {
+      SFX.buy();
+      $('shop-msg').textContent = item === 'potion' ? 'Bought a potion!' : item === 'sword' ? 'Your ' + SWORD_NAMES[G.hero.sword] + ' gleams!' : 'You strap on the ' + SHIELD_NAMES[G.hero.shield] + '!';
+      renderCamp();
+    }
+  });
+  $('btn-continue').addEventListener('click', function () {
+    G.checkpoint = copy(G.hero);
+    $('map-msg').textContent = 'Welcome to ' + ZONES[G.hero.zone].name + '!';
+    show('map'); renderMap();
+  });
+  $('btn-retry').addEventListener('click', retryFromCamp);
+  $('btn-replay').addEventListener('click', newAdventure);
+
+  document.addEventListener('keydown', function (e) {
+    if (G.screen !== 'battle' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key >= '1' && e.key <= '4') { e.preventDefault(); resolve(Number(e.key) - 1); }
+    else if (e.key === 'h' || e.key === 'H') usePotion('battle');
+    else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setPaused(G.phase === 'asking');
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) setPaused(true); });
+
+  renderIntro();
+
+  // Exposed for automated tests.
+  window.NumberQuest = {
+    ZONES: ZONES, SPRITES: SPRITES, makeQuestion: makeQuestion, foeFor: foeFor, damageFor: damageFor, hurtFor: hurtFor,
+    attackFor: attackFor, maxHpFor: maxHpFor, gainXp: gainXp, drink: drink, buy: buy, priceOf: priceOf, newHero: newHero,
+    state: function () { return G; }
+  };
+})();
+</script>
+</body>
+</html>
